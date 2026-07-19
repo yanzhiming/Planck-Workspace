@@ -1,0 +1,22 @@
+[org/gnome/shell]
+enabled-extensions=['gjsosk-planck']
+disable-user-extensions=false
+favorite-apps=['org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Rhythmbox3.desktop', 'org.gnome.Showtime.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Evolution.desktop', 'org.gnome.Console.desktop', 'wps-office-prometheus.desktop']
+
+[org/gnome/desktop/app-folders]
+folder-children=['Utilities', 'System', 'WPSOffice']
+
+[org/gnome/desktop/app-folders/folders/Utilities]
+name='实用工具'
+translate=false
+apps=['org.gnome.Weather.desktop', 'org.gnome.clocks.desktop', 'simple-scan.desktop', 'org.gnome.Snapshot.desktop', 'org.gnome.Characters.desktop', 'org.gnome.Connections.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop', 'org.gnome.Calculator.desktop', 'yelp.desktop', 'org.gnome.Papers.desktop', 'org.gnome.Contacts.desktop', 'gdebi.desktop']
+
+[org/gnome/desktop/app-folders/folders/System]
+name='系统'
+translate=false
+apps=['org.gnome.Settings.desktop', 'nm-connection-editor.desktop', 'org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'im-config.desktop', 'org.freedesktop.IBus.Setup.desktop', 'org.gnome.Logs.desktop', 'org.gnome.tweaks.desktop', 'org.gnome.SystemMonitor.desktop', 'org.freedesktop.MalcontentControl.desktop', 'com.mattjakeman.ExtensionManager.desktop']
+
+[org/gnome/desktop/app-folders/folders/WPSOffice]
+name='WPS Office'
+translate=false
+apps=['wps-office-wps.desktop', 'wps-office-wpp.desktop', 'wps-office-et.desktop', 'wps-office-pdf.desktop', 'xiezuo.desktop']

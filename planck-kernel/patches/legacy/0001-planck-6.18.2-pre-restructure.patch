@@ -1,0 +1,4116 @@
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 3f810c699..8fec0de93 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -260,6 +260,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sdm845-xiaomi-beryllium-tianma.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm845-xiaomi-perseus.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm845-xiaomi-polaris.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm845-shift-axolotl.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sdm850-huawei-matebook-e-2019.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm850-lenovo-yoga-c630.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm850-samsung-w737.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdx75-idp.dtb
+diff --git a/arch/arm64/boot/dts/qcom/pm8998.dtsi b/arch/arm64/boot/dts/qcom/pm8998.dtsi
+index 3ecb33059..50b41942b 100644
+--- a/arch/arm64/boot/dts/qcom/pm8998.dtsi
++++ b/arch/arm64/boot/dts/qcom/pm8998.dtsi
+@@ -101,7 +101,7 @@ pm8998_adc_tm: adc-tm@3400 {
+ 			status = "disabled";
+ 		};
+ 
+-		rtc@6000 {
++		pm8998_rtc: rtc@6000 {
+ 			compatible = "qcom,pm8941-rtc";
+ 			reg = <0x6000>, <0x6100>;
+ 			reg-names = "rtc", "alarm";
+diff --git a/arch/arm64/boot/dts/qcom/sdm845.dtsi b/arch/arm64/boot/dts/qcom/sdm845.dtsi
+index 3f7fc7afb..5607b5dd6 100644
+--- a/arch/arm64/boot/dts/qcom/sdm845.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm845.dtsi
+@@ -3471,6 +3471,10 @@ glink-edge {
+ 				label = "modem";
+ 				qcom,remote-pid = <1>;
+ 				mboxes = <&apss_shared 12>;
++
++				qrtr_requests {
++					qcom,glink-channels = "IPCRTR";
++				};
+ 			};
+ 		};
+ 
+diff --git a/arch/arm64/configs/sdm845.config b/arch/arm64/configs/sdm845.config
+index 9b779ac9c..40fe7e6d7 100644
+--- a/arch/arm64/configs/sdm845.config
++++ b/arch/arm64/configs/sdm845.config
+@@ -3,7 +3,7 @@ CONFIG_LOCALVERSION="-sdm845"
+ 
+ # This introduces some weird race conditions. Stick to the
+ # userspace one for now (6.13)
+-CONFIG_QCOM_PD_MAPPER=n
++CONFIG_QCOM_PD_MAPPER=m
+ 
+ # OnePlus 6
+ CONFIG_DRM_PANEL_SAMSUNG_SOFEF00=y
+@@ -74,6 +74,11 @@ CONFIG_BACKLIGHT_PWM=y
+ CONFIG_EC_LENOVO_YOGA_C630=m
+ CONFIG_BATTERY_LENOVO_YOGA_C630=m
+ 
++# Huawei MateBook E 2019 (Planck)
++CONFIG_EC_HUAWEI_PLANCK=m
++CONFIG_BATTERY_HUAWEI_PLANCK=m
++CONFIG_UCSI_HUAWEI_PLANCK=m
++
+ # LG Judyln
+ CONFIG_DRM_PANEL_LG_SW49410=y
+ 
+diff --git a/drivers/bluetooth/btqca.c b/drivers/bluetooth/btqca.c
+index 7c958d606..29dd40572 100644
+--- a/drivers/bluetooth/btqca.c
++++ b/drivers/bluetooth/btqca.c
+@@ -738,6 +738,8 @@ static int qca_check_bdaddr(struct hci_dev *hdev, const struct qca_fw_config *co
+ 	}
+ 
+ 	bda = (struct hci_rp_read_bd_addr *)skb->data;
++	bt_dev_info(hdev, "QCA address check controller=%pMR nvm=%pMR\n",
++		    &bda->bdaddr, &config->bdaddr);
+ 	if (!bacmp(&bda->bdaddr, &config->bdaddr))
+ 		hci_set_quirk(hdev, HCI_QUIRK_USE_BDADDR_PROPERTY);
+ 
+diff --git a/drivers/firmware/efi/vars.c b/drivers/firmware/efi/vars.c
+index 3700e9869..11c5f785c 100644
+--- a/drivers/firmware/efi/vars.c
++++ b/drivers/firmware/efi/vars.c
+@@ -227,6 +227,8 @@ efi_status_t efivar_set_variable_locked(efi_char16_t *name, efi_guid_t *vendor,
+ 	setvar = __efivars->ops->set_variable_nonblocking;
+ 	if (!setvar || !nonblocking)
+ 		 setvar = __efivars->ops->set_variable;
++	if (!setvar)
++		return EFI_WRITE_PROTECTED;
+ 
+ 	return setvar(name, vendor, attr, data_size, data);
+ }
+diff --git a/drivers/firmware/qcom/qcom_qseecom.c b/drivers/firmware/qcom/qcom_qseecom.c
+index 731e6d571..aab0d61f0 100644
+--- a/drivers/firmware/qcom/qcom_qseecom.c
++++ b/drivers/firmware/qcom/qcom_qseecom.c
+@@ -36,6 +36,7 @@ static void qseecom_client_remove(void *data)
+ }
+ 
+ static int qseecom_client_register(struct platform_device *qseecom_dev,
++				   void *data,
+ 				   const struct qseecom_app_desc *desc)
+ {
+ 	struct qseecom_client *client;
+@@ -56,6 +57,7 @@ static int qseecom_client_register(struct platform_device *qseecom_dev,
+ 
+ 	client->aux_dev.name = desc->dev_name;
+ 	client->aux_dev.dev.parent = &qseecom_dev->dev;
++	client->aux_dev.dev.platform_data = data;
+ 	client->aux_dev.dev.release = qseecom_client_release;
+ 	client->app_id = app_id;
+ 
+@@ -89,12 +91,14 @@ static const struct qseecom_app_desc qcom_qseecom_apps[] = {
+ 
+ static int qcom_qseecom_probe(struct platform_device *qseecom_dev)
+ {
++	void *data = dev_get_platdata(&qseecom_dev->dev);
+ 	int ret;
+ 	int i;
+ 
+ 	/* Set up client devices for each base application */
+ 	for (i = 0; i < ARRAY_SIZE(qcom_qseecom_apps); i++) {
+-		ret = qseecom_client_register(qseecom_dev, &qcom_qseecom_apps[i]);
++		ret = qseecom_client_register(qseecom_dev, data,
++					      &qcom_qseecom_apps[i]);
+ 		if (ret)
+ 			return ret;
+ 	}
+diff --git a/drivers/firmware/qcom/qcom_qseecom_uefisecapp.c b/drivers/firmware/qcom/qcom_qseecom_uefisecapp.c
+index 98a463e97..2ae1f705b 100644
+--- a/drivers/firmware/qcom/qcom_qseecom_uefisecapp.c
++++ b/drivers/firmware/qcom/qcom_qseecom_uefisecapp.c
+@@ -792,6 +792,12 @@ static efi_status_t qcuefi_query_variable_info(u32 attr, u64 *storage_space, u64
+ 	return status;
+ }
+ 
++static const struct efivar_operations qcom_efivar_ro_ops = {
++	.get_variable = qcuefi_get_variable,
++	.get_next_variable = qcuefi_get_next_variable,
++	.query_variable_info = qcuefi_query_variable_info,
++};
++
+ static const struct efivar_operations qcom_efivar_ops = {
+ 	.get_variable = qcuefi_get_variable,
+ 	.set_variable = qcuefi_set_variable,
+@@ -804,7 +810,9 @@ static const struct efivar_operations qcom_efivar_ops = {
+ static int qcom_uefisecapp_probe(struct auxiliary_device *aux_dev,
+ 				 const struct auxiliary_device_id *aux_dev_id)
+ {
++	unsigned long *quirks = dev_get_platdata(&aux_dev->dev);
+ 	struct qcom_tzmem_pool_config pool_config;
++	const struct efivar_operations *ops;
+ 	struct qcuefi_client *qcuefi;
+ 	int status;
+ 
+@@ -829,7 +837,12 @@ static int qcom_uefisecapp_probe(struct auxiliary_device *aux_dev,
+ 	if (status)
+ 		return status;
+ 
+-	status = efivars_register(&qcuefi->efivars, &qcom_efivar_ops);
++	if (quirks && (*quirks & QCOM_QSEECOM_QUIRK_RO_UEFIVARS))
++		ops = &qcom_efivar_ro_ops;
++	else
++		ops = &qcom_efivar_ops;
++
++	status = efivars_register(&qcuefi->efivars, ops);
+ 	if (status)
+ 		qcuefi_set_reference(NULL);
+ 
+diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+index e777b7cb9..7f144d9d1 100644
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -13,6 +13,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/err.h>
+ #include <linux/export.h>
++#include <linux/firmware/qcom/qcom_qseecom.h>
+ #include <linux/firmware/qcom/qcom_scm.h>
+ #include <linux/firmware/qcom/qcom_tzmem.h>
+ #include <linux/init.h>
+@@ -1986,9 +1987,17 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+ }
+ EXPORT_SYMBOL_GPL(qcom_scm_qseecom_app_send);
+ 
++static const unsigned long qcom_qseecom_ro_uefi =
++	QCOM_QSEECOM_QUIRK_RO_UEFIVARS;
++
++static char *qseecom = "auto";
++module_param(qseecom, charp, 0);
++MODULE_PARM_DESC(qseecom,
++		 "Enable QSEECOM interface (force | roefivars | off | auto)");
++
+ /*
+  * We do not yet support re-entrant calls via the qseecom interface. To prevent
+- + any potential issues with this, only allow validated machines for now.
++ * any potential issues with this, only allow validated machines for now.
+  */
+ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+ 	{ .compatible = "asus,vivobook-s15" },
+@@ -2000,6 +2009,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+ 	{ .compatible = "hp,elitebook-ultra-g1q" },
+ 	{ .compatible = "hp,omnibook-x14" },
+ 	{ .compatible = "huawei,gaokun3" },
++	{ .compatible = "huawei,planck", .data = &qcom_qseecom_ro_uefi },
+ 	{ .compatible = "lenovo,flex-5g" },
+ 	{ .compatible = "lenovo,thinkbook-16" },
+ 	{ .compatible = "lenovo,thinkpad-t14s" },
+@@ -2018,10 +2028,31 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+ 	{ }
+ };
+ 
+-static bool qcom_scm_qseecom_machine_is_allowed(void)
++static bool qcom_scm_qseecom_machine_is_allowed(struct device *scm_dev,
++						unsigned long *quirks)
+ {
++	const struct of_device_id *match;
+ 	struct device_node *np;
+-	bool match;
++
++	if (!strcmp(qseecom, "off")) {
++		dev_info(scm_dev, "qseecom: disabled by module parameter\n");
++		return false;
++	}
++
++	if (!strcmp(qseecom, "force")) {
++		dev_info(scm_dev, "qseecom: forcibly enabled\n");
++		*quirks = 0;
++		return true;
++	}
++
++	if (!strcmp(qseecom, "roefivars")) {
++		dev_info(scm_dev, "qseecom: enabling read-only UEFI variables\n");
++		*quirks = QCOM_QSEECOM_QUIRK_RO_UEFIVARS;
++		return true;
++	}
++
++	if (strcmp(qseecom, "auto"))
++		dev_warn(scm_dev, "qseecom: invalid module parameter, using auto\n");
+ 
+ 	np = of_find_node_by_path("/");
+ 	if (!np)
+@@ -2030,7 +2061,15 @@ static bool qcom_scm_qseecom_machine_is_allowed(void)
+ 	match = of_match_node(qcom_scm_qseecom_allowlist, np);
+ 	of_node_put(np);
+ 
+-	return match;
++	if (!match)
++		return false;
++
++	if (match->data)
++		*quirks = *(const unsigned long *)match->data;
++	else
++		*quirks = 0;
++
++	return true;
+ }
+ 
+ static void qcom_scm_qseecom_free(void *data)
+@@ -2044,6 +2083,7 @@ static void qcom_scm_qseecom_free(void *data)
+ static int qcom_scm_qseecom_init(struct qcom_scm *scm)
+ {
+ 	struct platform_device *qseecom_dev;
++	unsigned long quirks;
+ 	u32 version;
+ 	int ret;
+ 
+@@ -2064,7 +2104,7 @@ static int qcom_scm_qseecom_init(struct qcom_scm *scm)
+ 
+ 	dev_info(scm->dev, "qseecom: found qseecom with version 0x%x\n", version);
+ 
+-	if (!qcom_scm_qseecom_machine_is_allowed()) {
++	if (!qcom_scm_qseecom_machine_is_allowed(scm->dev, &quirks)) {
+ 		dev_info(scm->dev, "qseecom: untested machine, skipping\n");
+ 		return 0;
+ 	}
+@@ -2073,17 +2113,11 @@ static int qcom_scm_qseecom_init(struct qcom_scm *scm)
+ 	 * Set up QSEECOM interface device. All application clients will be
+ 	 * set up and managed by the corresponding driver for it.
+ 	 */
+-	qseecom_dev = platform_device_alloc("qcom_qseecom", -1);
+-	if (!qseecom_dev)
+-		return -ENOMEM;
+-
+-	qseecom_dev->dev.parent = scm->dev;
+-
+-	ret = platform_device_add(qseecom_dev);
+-	if (ret) {
+-		platform_device_put(qseecom_dev);
+-		return ret;
+-	}
++	qseecom_dev = platform_device_register_data(scm->dev, "qcom_qseecom",
++						    -1, &quirks,
++						    sizeof(quirks));
++	if (IS_ERR(qseecom_dev))
++		return PTR_ERR(qseecom_dev);
+ 
+ 	return devm_add_action_or_reset(scm->dev, qcom_scm_qseecom_free, qseecom_dev);
+ }
+diff --git a/drivers/net/wireless/ath/ath10k/snoc.c b/drivers/net/wireless/ath/ath10k/snoc.c
+index 4def51cac..d642d48a2 100644
+--- a/drivers/net/wireless/ath/ath10k/snoc.c
++++ b/drivers/net/wireless/ath/ath10k/snoc.c
+@@ -1719,6 +1719,8 @@ static int ath10k_snoc_probe(struct platform_device *pdev)
+ 	u32 i;
+ 
+ 	dev = &pdev->dev;
++	dev_info(dev, "probing WCN3990 SNOC device\n");
++
+ 	drv_data = device_get_match_data(dev);
+ 	if (!drv_data) {
+ 		dev_err(dev, "failed to find matching device tree id\n");
+@@ -1753,17 +1755,20 @@ static int ath10k_snoc_probe(struct platform_device *pdev)
+ 		ath10k_warn(ar, "failed to initialize resource: %d\n", ret);
+ 		goto err_core_destroy;
+ 	}
++	dev_info(dev, "WCN3990 resources initialized\n");
+ 
+ 	ret = ath10k_snoc_setup_resource(ar);
+ 	if (ret) {
+ 		ath10k_warn(ar, "failed to setup resource: %d\n", ret);
+ 		goto err_core_destroy;
+ 	}
++	dev_info(dev, "WCN3990 resources configured\n");
+ 	ret = ath10k_snoc_request_irq(ar);
+ 	if (ret) {
+ 		ath10k_warn(ar, "failed to request irqs: %d\n", ret);
+ 		goto err_release_resource;
+ 	}
++	dev_info(dev, "WCN3990 interrupts requested\n");
+ 
+ 	ar_snoc->num_vregs = ARRAY_SIZE(ath10k_regulators);
+ 	ar_snoc->vregs = devm_kcalloc(&pdev->dev, ar_snoc->num_vregs,
+@@ -1777,8 +1782,11 @@ static int ath10k_snoc_probe(struct platform_device *pdev)
+ 
+ 	ret = devm_regulator_bulk_get(&pdev->dev, ar_snoc->num_vregs,
+ 				      ar_snoc->vregs);
+-	if (ret < 0)
++	if (ret < 0) {
++		dev_err_probe(dev, ret, "failed to get regulators\n");
+ 		goto err_free_irq;
++	}
++	dev_info(dev, "WCN3990 regulators acquired\n");
+ 
+ 	ar_snoc->num_clks = ARRAY_SIZE(ath10k_clocks);
+ 	ar_snoc->clks = devm_kcalloc(&pdev->dev, ar_snoc->num_clks,
+@@ -1793,30 +1801,37 @@ static int ath10k_snoc_probe(struct platform_device *pdev)
+ 
+ 	ret = devm_clk_bulk_get_optional(&pdev->dev, ar_snoc->num_clks,
+ 					 ar_snoc->clks);
+-	if (ret)
++	if (ret) {
++		dev_err_probe(dev, ret, "failed to get clocks\n");
+ 		goto err_free_irq;
++	}
++	dev_info(dev, "WCN3990 clocks acquired\n");
+ 
+ 	ret = ath10k_setup_msa_resources(ar, msa_size);
+ 	if (ret) {
+ 		ath10k_warn(ar, "failed to setup msa resources: %d\n", ret);
+ 		goto err_free_irq;
+ 	}
++	dev_info(dev, "WCN3990 MSA resources ready\n");
+ 
+ 	ret = ath10k_fw_init(ar);
+ 	if (ret) {
+ 		ath10k_err(ar, "failed to initialize firmware: %d\n", ret);
+ 		goto err_free_irq;
+ 	}
++	dev_info(dev, "WCN3990 firmware mapping ready\n");
+ 
+ 	ret = ath10k_qmi_init(ar, msa_size);
+ 	if (ret) {
+ 		ath10k_warn(ar, "failed to register wlfw qmi client: %d\n", ret);
+ 		goto err_fw_deinit;
+ 	}
++	dev_info(dev, "WCN3990 QMI client registered\n");
+ 
+ 	ret = ath10k_modem_init(ar);
+ 	if (ret)
+ 		goto err_qmi_deinit;
++	dev_info(dev, "WCN3990 modem notifier registered\n");
+ 
+ 	ath10k_dbg(ar, ATH10K_DBG_SNOC, "snoc probe\n");
+ 
+diff --git a/drivers/platform/arm64/Kconfig b/drivers/platform/arm64/Kconfig
+index 10f905d7d..228614739 100644
+--- a/drivers/platform/arm64/Kconfig
++++ b/drivers/platform/arm64/Kconfig
+@@ -54,6 +54,19 @@ config EC_HUAWEI_GAOKUN
+ 
+ 	  Say M or Y here to include this support.
+ 
++config EC_HUAWEI_PLANCK
++	tristate "Huawei MateBook E 2019 Embedded Controller driver"
++	depends on ARCH_QCOM || COMPILE_TEST
++	depends on I2C
++	depends on INPUT
++	select AUXILIARY_BUS
++	help
++	  Say Y here to enable the EC driver for the Snapdragon 850-based
++	  Huawei MateBook E 2019. The EC handles the lid sensor, panel
++	  backlight, battery monitoring and USB Type-C UCSI interface.
++
++	  Say M or Y here to include this support.
++
+ config EC_LENOVO_YOGA_C630
+ 	tristate "Lenovo Yoga C630 Embedded Controller driver"
+ 	depends on ARCH_QCOM || COMPILE_TEST
+diff --git a/drivers/platform/arm64/Makefile b/drivers/platform/arm64/Makefile
+index 60c131cff..87d080b48 100644
+--- a/drivers/platform/arm64/Makefile
++++ b/drivers/platform/arm64/Makefile
+@@ -7,5 +7,6 @@
+ 
+ obj-$(CONFIG_EC_ACER_ASPIRE1)	+= acer-aspire1-ec.o
+ obj-$(CONFIG_EC_HUAWEI_GAOKUN)	+= huawei-gaokun-ec.o
++obj-$(CONFIG_EC_HUAWEI_PLANCK)	+= huawei-planck-ec.o
+ obj-$(CONFIG_EC_LENOVO_YOGA_C630) += lenovo-yoga-c630.o
+ obj-$(CONFIG_EC_LENOVO_THINKPAD_T14S) += lenovo-thinkpad-t14s.o
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index b20a8b5c9..cd9cf5869 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -186,6 +186,16 @@ config BATTERY_HUAWEI_GAOKUN
+ 	  To compile the driver as a module, choose M here: the module will be
+ 	  called huawei-gaokun-battery.
+ 
++config BATTERY_HUAWEI_PLANCK
++	tristate "Huawei MateBook E 2019 power supply"
++	depends on EC_HUAWEI_PLANCK
++	help
++	  This driver enables battery and power adapter monitoring on the
++	  Snapdragon 850-based Huawei MateBook E 2019.
++
++	  To compile the driver as a module, choose M here: the module will be
++	  called huawei-planck-battery.
++
+ config BATTERY_LEGO_EV3
+ 	tristate "LEGO MINDSTORMS EV3 battery"
+ 	depends on OF && IIO && GPIOLIB && (ARCH_DAVINCI_DA850 || COMPILE_TEST)
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index decb8e061..ea9aded6a 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -34,6 +34,7 @@ obj-$(CONFIG_BATTERY_DS2782)	+= ds2782_battery.o
+ obj-$(CONFIG_BATTERY_GAUGE_LTC2941)	+= ltc2941-battery-gauge.o
+ obj-$(CONFIG_BATTERY_GOLDFISH)	+= goldfish_battery.o
+ obj-$(CONFIG_BATTERY_HUAWEI_GAOKUN)	+= huawei-gaokun-battery.o
++obj-$(CONFIG_BATTERY_HUAWEI_PLANCK)	+= huawei-planck-battery.o
+ obj-$(CONFIG_BATTERY_LEGO_EV3)	+= lego_ev3_battery.o
+ obj-$(CONFIG_BATTERY_LENOVO_YOGA_C630) += lenovo_yoga_c630_battery.o
+ obj-$(CONFIG_BATTERY_PMU)	+= pmu_battery.o
+diff --git a/drivers/usb/typec/ucsi/Kconfig b/drivers/usb/typec/ucsi/Kconfig
+index 7fcb1e1de..5e1176660 100644
+--- a/drivers/usb/typec/ucsi/Kconfig
++++ b/drivers/usb/typec/ucsi/Kconfig
+@@ -104,4 +104,15 @@ config UCSI_HUAWEI_GAOKUN
+ 	  To compile the driver as a module, choose M here: the module will be
+ 	  called ucsi_huawei_gaokun.
+ 
++config UCSI_HUAWEI_PLANCK
++	tristate "UCSI Interface Driver for Huawei MateBook E 2019"
++	depends on EC_HUAWEI_PLANCK
++	select DRM_AUX_HPD_BRIDGE if DRM_BRIDGE && OF
++	help
++	  This driver enables UCSI and USB Type-C DisplayPort hotplug support
++	  on the Snapdragon 850-based Huawei MateBook E 2019.
++
++	  To compile the driver as a module, choose M here: the module will be
++	  called ucsi_huawei_planck.
++
+ endif
+diff --git a/drivers/usb/typec/ucsi/Makefile b/drivers/usb/typec/ucsi/Makefile
+index dbc571763..236cbbb25 100644
+--- a/drivers/usb/typec/ucsi/Makefile
++++ b/drivers/usb/typec/ucsi/Makefile
+@@ -24,3 +24,4 @@ obj-$(CONFIG_UCSI_PMIC_GLINK)		+= ucsi_glink.o
+ obj-$(CONFIG_CROS_EC_UCSI)		+= cros_ec_ucsi.o
+ obj-$(CONFIG_UCSI_LENOVO_YOGA_C630)	+= ucsi_yoga_c630.o
+ obj-$(CONFIG_UCSI_HUAWEI_GAOKUN)	+= ucsi_huawei_gaokun.o
++obj-$(CONFIG_UCSI_HUAWEI_PLANCK)	+= ucsi_huawei_planck.o
+diff --git a/include/linux/firmware/qcom/qcom_qseecom.h b/include/linux/firmware/qcom/qcom_qseecom.h
+index 3387897bf..b6721bbc0 100644
+--- a/include/linux/firmware/qcom/qcom_qseecom.h
++++ b/include/linux/firmware/qcom/qcom_qseecom.h
+@@ -10,6 +10,7 @@
+ #define __QCOM_QSEECOM_H
+ 
+ #include <linux/auxiliary_bus.h>
++#include <linux/bits.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/types.h>
+ 
+@@ -51,4 +52,6 @@ static inline int qcom_qseecom_app_send(struct qseecom_client *client,
+ 	return qcom_scm_qseecom_app_send(client->app_id, req, req_size, rsp, rsp_size);
+ }
+ 
++#define QCOM_QSEECOM_QUIRK_RO_UEFIVARS	BIT(0)
++
+ #endif /* __QCOM_QSEECOM_H */
+diff --git a/net/bluetooth/hci_core.c b/net/bluetooth/hci_core.c
+index 8ccec73dc..6b779d683 100644
+--- a/net/bluetooth/hci_core.c
++++ b/net/bluetooth/hci_core.c
+@@ -958,11 +958,23 @@ static void hci_power_on(struct work_struct *work)
+ 
+ 	err = hci_dev_do_open(hdev);
+ 	if (err < 0) {
++		bt_dev_err(hdev, "HCI open failed: %d flags=0x%lx\n",
++			   err, hdev->flags);
+ 		hci_dev_lock(hdev);
+ 		mgmt_set_powered_failed(hdev, err);
+ 		hci_dev_unlock(hdev);
+ 		return;
+ 	}
++	bt_dev_info(hdev,
++		    "HCI open complete flags=0x%lx raw=%d external=%d invalid=%d property=%d unconfigured=%d setup=%d bdaddr=%pMR public=%pMR static=%pMR\n",
++		    hdev->flags,
++		    hci_test_quirk(hdev, HCI_QUIRK_RAW_DEVICE),
++		    hci_test_quirk(hdev, HCI_QUIRK_EXTERNAL_CONFIG),
++		    hci_test_quirk(hdev, HCI_QUIRK_INVALID_BDADDR),
++		    hci_test_quirk(hdev, HCI_QUIRK_USE_BDADDR_PROPERTY),
++		    hci_dev_test_flag(hdev, HCI_UNCONFIGURED),
++		    hci_dev_test_flag(hdev, HCI_SETUP), &hdev->bdaddr,
++		    &hdev->public_addr, &hdev->static_addr);
+ 
+ 	/* During the HCI setup phase, a few error conditions are
+ 	 * ignored and they need to be checked now. If they are still
+diff --git a/Documentation/devicetree/bindings/embedded-controller/huawei,planck-ec.yaml b/Documentation/devicetree/bindings/embedded-controller/huawei,planck-ec.yaml
+new file mode 100644
+index 000000000..f3268a9fd
+--- /dev/null
++++ b/Documentation/devicetree/bindings/embedded-controller/huawei,planck-ec.yaml
+@@ -0,0 +1,59 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/embedded-controller/huawei,planck-ec.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Huawei MateBook E 2019 Embedded Controller
++
++maintainers:
++  - NewWheat <newwheatzjz@outlook.com>
++
++description:
++  The Snapdragon 850-based Huawei MateBook E 2019 uses an embedded controller
++  to provide battery and power adapter information, lid and panel backlight
++  control, and a UCSI USB Type-C interface with DisplayPort hotplug events.
++
++properties:
++  compatible:
++    const: huawei,planck-ec
++
++  reg:
++    const: 0x76
++
++  interrupts:
++    maxItems: 1
++
++  connector:
++    $ref: /schemas/connector/usb-connector.yaml#
++    unevaluatedProperties: false
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - connector
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    i2c {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        embedded-controller@76 {
++            compatible = "huawei,planck-ec";
++            reg = <0x76>;
++
++            interrupts-extended = <&tlmm 40 IRQ_TYPE_LEVEL_LOW>;
++
++            connector {
++                compatible = "usb-c-connector";
++                power-role = "dual";
++                data-role = "host";
++            };
++        };
++    };
+diff --git a/Documentation/huawei-planck-porting.md b/Documentation/huawei-planck-porting.md
+new file mode 100644
+index 000000000..f1231fe7a
+--- /dev/null
++++ b/Documentation/huawei-planck-porting.md
+@@ -0,0 +1,460 @@
++# Huawei MateBook E 2019 移植记录
++
++## 目标与基线
++
++- 目标设备：Huawei MateBook E 2019，Qualcomm Snapdragon 850，Planck
++- 目标内核：`sdm845-mainline/linux`
++- 目标版本：`sdm845-6.18.2-r0`
++- 参考项目：`Linux-for-HUAWEI-MateBook-E-2019`
++- 当前目标树提交：`a49cccfa7`，工作树为 detached HEAD
++- 构建主机：Fedora 44 amd64
++- 目标架构：aarch64，使用 `aarch64-linux-gnu-` 交叉工具链
++
++参考项目的实现基于 Linux 6.16-rc2，不能直接作为 6.18.2 补丁使用。此次移植采用目标树 API 和现有驱动实现进行前向适配。
++
++## 已完成移植
++
++### 设备树
++
++新增 `arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts`，包括：
++
++- Planck 专用 reserved-memory 布局
++- PM8998/PM8005 电源和 GPIO 配置
++- 显示、触摸屏、按键、UFS、SD 卡
++- USB-C、UCSI connector graph 和 DP HPD 路径
++- WCN3990 Wi-Fi/Bluetooth
++- 音频、CAMSS、远程处理器和固件名称
++- Planck EC 节点
++
++同时更新：
++
++- `arch/arm64/boot/dts/qcom/Makefile`
++- `arch/arm64/boot/dts/qcom/pm8998.dtsi`
++
++`pm8998.dtsi` 新增 `pm8998_rtc` 标签，供 Planck 的 `qcom,uefi-rtc-info` 使用。
++
++### Planck EC
++
++新增：
++
++- `drivers/platform/arm64/huawei-planck-ec.c`
++- `include/linux/platform_data/huawei-planck-ec.h`
++
++并加入 `EC_HUAWEI_PLANCK` Kconfig/Makefile 集成。
++
++功能包括：
++
++- Planck EC I2C 协议读写
++- EC IRQ 事件分发
++- Lid 状态输入
++- 原始面板背光控制
++- battery 和 UCSI auxiliary device
++
++适配和修复包括：
++
++- 使用受管 auxiliary device 创建接口设备
++- 正确传播 I2C 读写错误和短读错误
++- 修复错误码被写入 `u8` 后无法识别的问题
++- 使用 `usleep_range()` 替代短时间 `msleep()`
++- 无效传输操作返回 `-EINVAL`
++
++### 电池与适配器
++
++新增：
++
++- `drivers/power/supply/huawei-planck-battery.c`
++
++并加入 `BATTERY_HUAWEI_PLANCK` Kconfig/Makefile 集成。
++
++功能包括：
++
++- 电池存在状态
++- 电池电压、电流、容量
++- 设计容量、满充容量、循环次数
++- 电池厂商、型号和序列号
++- USB-C 适配器在线状态
++- EC 电源事件通知
++
++修复了容量字段端序、容量为零时除零、错误码丢失和序列号重复分配泄漏等问题。
++
++### UCSI 与 DP HPD
++
++新增：
++
++- `drivers/usb/typec/ucsi/ucsi_huawei_planck.c`
++
++并加入 `UCSI_HUAWEI_PLANCK` Kconfig/Makefile 集成。
++
++功能包括：
++
++- Planck EC UCSI 数据读写
++- UCSI CCI 和 message-in 读取
++- UCSI control 命令发送
++- 重复 DP altmode 过滤
++- Planck 特有 current-CAM 修正
++- Type-C 插入方向识别
++- EC 触发的 DP HPD 通知
++
++目标内核已经包含 `update_altmodes()` 的 recipient 参数，因此没有重复引入参考项目中的旧 UCSI 通用接口补丁。
++
++### QSEECOM 与 UEFI 变量
++
++更新：
++
++- `drivers/firmware/efi/vars.c`
++- `drivers/firmware/qcom/qcom_scm.c`
++- `drivers/firmware/qcom/qcom_qseecom.c`
++- `drivers/firmware/qcom/qcom_qseecom_uefisecapp.c`
++- `include/linux/firmware/qcom/qcom_qseecom.h`
++
++Planck 加入 QSEECOM allowlist，并默认使用只读 UEFI variables quirk。保留了 6.18.2 原有设备白名单，没有用参考补丁覆盖其它已支持平台。
++
++支持参数：
++
++```text
++qcom_scm.qseecom=auto
++qcom_scm.qseecom=force
++qcom_scm.qseecom=roefivars
++qcom_scm.qseecom=off
++```
++
++只读实现不提供 `set_variable`，并在通用 EFI 写入路径返回 `EFI_WRITE_PROTECTED`。
++
++### Device Tree binding
++
++新增：
++
++- `Documentation/devicetree/bindings/embedded-controller/huawei,planck-ec.yaml`
++
++该 binding 描述 Planck EC 的 I2C 地址、中断和 USB-C connector 子节点。
++
++## 验证结果
++
++### 已通过
++
++- `git diff --check`
++- 新增和修改代码的严格 `scripts/checkpatch.pl`
++- Planck DTB 编译
++- Planck EC、电池、UCSI C 编译
++- QSEECOM 和 EFI 修改涉及对象编译
++- 隔离构建环境下完整 `Image` 构建
++- 隔离构建环境下完整 modules 和 `Module.symvers` 构建
++- 三个 Planck 模块的最终 `.ko` 链接
++- Planck EC binding 的 `dt_binding_check`
++- Planck DTB 的定向 `dtbs_check`
++
++验证配置包含：
++
++```text
++CONFIG_EC_HUAWEI_PLANCK=m
++CONFIG_BATTERY_HUAWEI_PLANCK=m
++CONFIG_UCSI_HUAWEI_PLANCK=m
++CONFIG_QCOM_QSEECOM=y
++CONFIG_QCOM_QSEECOM_UEFISECAPP=y
++```
++
++### 尚未完成
++
++- 目标设备实机启动和功能验证
++- 摄像头取流验证
++
++构建主机为 Fedora 44 amd64，使用 Fedora 44 `aarch64-linux-gnu-gcc 16.1.1` 交叉编译。构建依赖和 dtschema 位于 `/tmp/opencode` 下的隔离环境，没有修改系统软件包。
++
++最终内核版本为：
++
++```text
++6.18.2-sdm845-ga49cccfa7c9c-dirty
++```
++
++构建和部署产物：
++
++```text
++/tmp/opencode/kernel-build-output/arch/arm64/boot/Image
++/tmp/opencode/kernel-build-output/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dtb
++/tmp/opencode/kernel-build-output/Module.symvers
++/tmp/opencode/planck-staging
++/tmp/opencode/planck-kernel-6.18.2-sdm845-ga49cccfa7c9c-dirty.tar.zst
++```
++
++部署归档 SHA-256：
++
++```text
++8beb4cf14490f1f84737b2504f75e58c21d68e4ad4b17ce8932b81852cf003b0
++```
++
++## 摄像头状态
++
++参考项目的摄像头补丁没有直接纳入目标树。原因不是功能删减，而是导入前发现其实现不满足本次质量要求：
++
++- `s5k3l6xx.c` 存在 `TRUE/FALSE` 编译错误、无效 pixel-rate 控件范围和多处清理问题。
++- `gc5025.c` 的有效模式寄存器表为空，初始化依赖旧的 `.s_power` 路径，且 I2C 短传输判断不正确。
++- `s5k3l6.c` 不匹配当前启用的 compatible，并按四通道实现，而 Planck DTS 使用两通道。
++- 参考驱动整体存在大量 Coding Style 问题。
++
++当前 DTS 仍保留 CAMSS、`s5k3l6xx`、`gc5025` 和 `cn3927e` 的硬件描述，但驱动需要作为独立模块重构后再加入。
++
++## 下一步计划
++
++### 1. 完成可重复构建环境
++
++- 固定 Fedora 44 amd64 主机和 aarch64 交叉编译环境
++- 将 Planck 配置保存在 `arch/arm64/configs/sdm845.config`
++- 记录构建命令和最终产物校验值
++
++验收标准已满足：`Image`、Planck DTB、全部目标 modules 和 `Module.symvers` 已成功生成。
++
++### 2. 完成 DT schema 验证
++
++- Planck EC binding 的 `dt_binding_check` 已通过
++- Planck DTB 的定向 `dtbs_check` 已通过
++- 后续设备树改动必须重复执行这两项检查
++
++### 3. 完善配置与固件清单
++
++- 根据最终 `.config` 确认 remoteproc、GPU、IPA、Wi-Fi、Bluetooth、音频和显示依赖
++- 在复用 Fedora initramfs 时显式加载 `reset_qcom_pdc`，否则 MPSS 无法启动且 WCN3990 不会发布 WLFW QMI 服务
++- 启用 `rmtfs-dir.service`，使用目录后端提供 modem FSG 存储，并通过 `planck-modem.service` 启动默认不自动启动的 MPSS remoteproc
++- 预创建 `/var/lib/rmtfs` 下的 modem NV/FSG 文件，避免无原厂 UFS 分区时 MPSS 反复崩溃
++- 显式加载 `qrtr_smd`，为 MPSS 与 WLFW/ModemManager 提供 QRTR-SMD 通道
++- 显式加载 `qcom_glink_smem`，创建 modem 的 GLINK-SMEM transport，再由 `qrtr_smd` 绑定 `IPCRTR`
++- 启用内核 `qcom_pd_mapper`，为 WLFW 等 protection domain 提供服务映射
++- 整理 `/lib/firmware` 所需 SDM850 Huawei 固件文件名
++- 整理 ath10k/WCN3990 board data 和 calibration variant 要求
++- 使用 linux-firmware `board-2.bin` 中的 `Huawei_Planck` Wi-Fi calibration variant
++
++最终配置中的 Planck、QSEECOM、EFI、MSM DRM、SDM845 audio、ath10k、Bluetooth、UFS、SDHCI 和 Type-C 依赖已经启用。当前 Fedora 主机只有通用 WCN3990 和 QCA Bluetooth 固件，缺少以下 Huawei AL09 固件：
++
++```text
++qcom/sdm850/HUAWEI/AL09/qcadsp850.mbn
++qcom/sdm850/HUAWEI/AL09/qccdsp850.mbn
++qcom/sdm850/HUAWEI/AL09/qcdxkmsuc850.mbn
++qcom/sdm850/HUAWEI/AL09/ipa_fws.elf
++qcom/sdm850/HUAWEI/AL09/qcdsp1v2850.mbn
++qcom/sdm850/HUAWEI/AL09/qcdsp2850.mbn
++qcom/sdm850/HUAWEI/AL09/qcslpi850.mbn
++qcom/sdm850/HUAWEI/AL09/qcvss850.mbn
++```
++
++这些文件必须来自 MateBook E 2019 的原厂固件或已经运行该设备的 Linux 安装，不能用其它 SDM850 设备的文件盲目替换。
++
++第一轮实机测试选用 Fedora 44 aarch64。已下载并校验官方 Cloud raw 镜像：
++
++```text
++/tmp/opencode/Fedora-Cloud-Base-AmazonEC2-44-1.7.aarch64.raw.xz
++SHA256: 090d3cb07b266535ff81603d12cd143626caedc51be46977fef5f9161d5117b3
++```
++
++该镜像包含 ARM64 GPT、EFI System Partition、Btrfs rootfs 和 `BOOTAA64.EFI`。写入外置存储前还需要：
++
++- 将 Huawei AL09 固件目录放入工作区
++- 连接专用于测试且允许清空的 U 盘或移动硬盘
++- 用户确认目标块设备名称
++- 用户执行需要 sudo 的镜像写入和定制步骤
++
++以上步骤已经完成。测试盘使用 `/dev/sda`，包含 Fedora 44 Cloud aarch64、Planck 内核、DTB、完整模块树和 OEM 固件。离线核验结果：
++
++- 内核和 DTB SHA-256 与构建产物一致
++- Planck EC、电池和 UCSI 模块均已安装
++- 8 个 AL09 固件、OEM WCN3990 和 Bluetooth 固件均已安装
++- Planck BLS 启动项已设为 saved entry
++- cloud-init 已禁用，root 控制台密码已设置
++- Btrfs root 分区约有 3.6 GiB 可用空间
++
++首次启动：
++
++1. 在 MateBook E 2019 UEFI 中禁用 Secure Boot
++2. 连接测试 USB SSD 和键盘
++3. 从 UEFI boot menu 选择 USB SSD 的 Fedora/UEFI 启动项
++4. 在 GRUB 中选择 `Fedora 44 - Huawei MateBook E 2019 test kernel`
++5. 使用部署时设置的 root 密码登录控制台
++
++启动后执行以下命令，将首轮日志保存在测试盘 `/boot`：
++
++```sh
++uname -a | tee /boot/planck-uname.txt
++cat /proc/device-tree/model | tee /boot/planck-model.txt
++systemctl --failed --no-pager | tee /boot/planck-failed-units.txt
++lsblk -f | tee /boot/planck-lsblk.txt
++lsmod | tee /boot/planck-lsmod.txt
++dmesg > /boot/planck-dmesg.txt
++journalctl -b --no-pager > /boot/planck-journal.txt
++sync
++```
++
++完成后正常执行 `systemctl poweroff`，再将测试盘接回构建主机分析日志。首次启动成功前不扩展 5 GiB 镜像分区，保留原始镜像布局便于快速重建。
++
++## 首次实机结果
++
++已完成一次完整启动和正常关机验证：
++
++- Fedora 44 aarch64 成功进入 `multi-user.target`
++- UFS rootfs、USB 外置 SSD、USB-C 键盘和触摸板工作
++- 内置 HID-over-I2C 触摸屏、手写笔和 Lid 输入已枚举
++- Planck EC、QSEECOM/只读 UEFI variables、ADSP/CDSP/SLPI 已初始化
++- WCN3990 Bluetooth 固件下载成功，Wi-Fi 射频开关已启用
++- eDP 面板识别为 `P120ZDG-BF1`，模式为 `2160x1440@60`
++- framebuffer console、用户登录界面、键盘输入和电源键关机已验证
++
++首次启动日志中仍有以下待处理项：
++
++- `qcom/a630_gmu.bin` 和 `regulatory.db` 已补入下一轮部署
++- 曾出现一次 `dpu_encoder_frame_done_timeout`，需要补齐 GPU 固件后复测
++- `qcom-q6v5-mss` 的 PDC reset 获取失败，但其它 remoteproc 已正常启动
++- SoundWire WSA881x speaker 报告 `UNATTACHED`
++- `fuse` 模块在 initramfs 中缺失，不影响本次启动
++
++## Workstation 测试环境
++
++Fedora Workstation 44 Live aarch64 1.7 已验证并离线部署到测试 SSD：
++
++```text
++Fedora-Workstation-Live-44-1.7.aarch64.iso
++SHA256: 162ba3c552a2d241c7c63ec26777af0255ee1b5a135adc0be986ceed999933ef
++```
++
++部署布局：
++
++- `/dev/sda2` 已扩展到约 238.4 GiB
++- 原 Cloud 系统保留在 `root` 子卷，作为 GRUB 回退项
++- GNOME Workstation 位于独立 `root-workstation` 子卷
++- Workstation 复用已验证的 Planck 内核、DTB、模块和固件
++- GDM 和 GNOME Shell 已确认存在
++- Workstation rootfs 使用约 7.0 GiB，剩余约 231 GiB
++- 合盖策略暂设为 `ignore`，避免桌面功能测试期间进入尚未验证恢复流程的 `s2idle`
++
++Workstation GRUB 启动项：
++
++```text
++Fedora Workstation 44 - Huawei MateBook E 2019
++```
++
++此前合盖日志已确认 Lid 事件有效，系统按 Fedora 默认策略进入 `s2idle`，但未完成恢复验证。suspend/resume 应作为独立测试项处理。
++
++## 最新 Workstation 实机结果
++
++### 已验证
++
++- Fedora Workstation 44 aarch64 可以启动 GNOME、Wayland 和 Mutter。
++- GPU 被 GNOME Shell 正确选为 `/dev/dri/card0`，未发现 GNOME Shell 或 Mutter 崩溃。
++- 曾出现的“无法进入 GNOME”实际是短按电源键触发了 `systemd-logind` 关机；GDM 随后退出属于关机结果，不是桌面启动失败。
++- Wi-Fi protection domain 已通过 `tqftpserv` 成功加载 `wlanmdsp.mbn`。
++- ath10k/WCN3990 已完成 QMI 初始化、固件下载、接口注册和 WPA 连接，DHCP 获取地址成功。
++- Wi-Fi 实机连接日志包含 `WPA: Key negotiation completed` 和 `device activated`。
++- Wi-Fi 当前会因缺少有效校准 MAC 使用随机 MAC；NetworkManager 还会对每个 SSID 使用 cloned MAC。这不影响当前连接测试。
++- Bluetooth WCN3990 控制器已下载 `qca/crbtfw21.tlv` 和 `qca/crnv21.bin`，并报告 `QCA setup on UART is completed`。
++- modem 的 SIM 可以读取，ModemManager 已枚举 `modem0`，并创建 `rmnet_ipa0`。
++
++### Wi-Fi 固件服务
++
++MPSS 固件在启动 WLAN protection domain 时请求：
++
++```text
++/readonly/firmware/image/wlanmdsp.mbn
++```
++
++Fedora rootfs 原本没有 `tqftpserv`，因此 WLFW QMI 服务不会出现。当前部署包含：
++
++- `/usr/bin/tqftpserv`，aarch64 构建
++- `tqftpserv.service`
++- `/usr/lib/firmware/wlanmdsp.mbn`
++- `qcom/sdm850/HUAWEI/AL09/wlanmdsp.mbn`
++
++部署脚本会自动查找 `/run/media/siem/*/root-workstation`，因为测试盘的 Btrfs 挂载目录可能在 `fedora1`、`fedora2`、`fedora3` 之间变化。
++
++### 移动网络状态
++
++`rmtfs` 已加入 Huawei Planck 请求的两个 OEM FSG 路径：
++
++```text
++/boot/modem_fsg_oem_1
++/boot/modem_fsg_oem_2
++```
++
++因此日志中已不再出现 unknown partition 拒绝。当前剩余错误为：
++
++```text
++QMI protocol error (52): DeviceNotReady
++```
++
++现有证据表明：
++
++- MPSS 已启动
++- IPA 已完成 setup
++- QRTR/QMI 和 ModemManager 已工作
++- SIM IMSI/ICCID 可以读取
++- `rmnet_ipa0` 已出现但保持 DOWN
++- modem 仍无法切换到可用 operating mode
++- SIM 状态曾显示 `sim-pin2`，3GPP 状态显示 `fixed-dialing`
++
++移动网络暂不继续测试。后续应在确认 PIN2/固定拨号状态和原厂 NV/FSG 数据后，再测试 modem enable、注册和 APN 承载。不要猜测 PIN2，以免耗尽 SIM 尝试次数。
++
++### Bluetooth 状态
++
++Bluetooth 已完成实机验证。WCN3990 固件通过 UART 初始化，QCA NVM 中的地址与控制器读回地址一致：
++
++```text
++QCA address check controller=39:90:21:64:07:00 nvm=39:90:21:64:07:00
++QCA setup on UART is completed
++HCI open complete ... property=1 unconfigured=0 ...
++```
++
++由于该控制器使用 `HCI_QUIRK_USE_BDADDR_PROPERTY`，设备树 Bluetooth 节点必须提供：
++
++```dts
++local-bd-address = [00 07 64 21 90 39];
++```
++
++加入该属性并更新 initramfs/DTB 后，目标系统状态为：
++
++```text
++btmgmt info
++Index list with 1 item
++hci0: Primary controller
++addr 39:90:21:64:07:00
++
++bluetoothctl list
++Controller 39:90:21:64:07:00 planck [default]
++```
++
++Bluetooth 启动延迟配置仍保留在 `bluetooth.service.d/10-planck.conf`，用于确保 `ttyHS1` 已准备好后再启动 BlueZ。
++
++### 音频和其它待处理项
++
++- SoundWire WSA881x 仍报告 `UNATTACHED`，音频尚未验证成功。
++- 原项目要求安装 `ucm2/Qualcomm/sdm850`，该 UCM2 配置尚未部署验证。
++- 摄像头驱动仍未重构或验证。
++- suspend/resume 尚未测试。
++
++### 4. 实机启动验证
++
++建议按以下顺序验证：
++
++1. UFS、串口日志和内存保留区
++2. 显示、触摸屏、音量键和电源键
++3. EC 背光、Lid、battery 和 USB-C 插入事件
++4. UCSI、Type-C 方向和 DP HPD
++5. Wi-Fi、Bluetooth、UFS、SD 卡和 modem
++6. 音频和 SoundWire speaker
++7. suspend/resume 与错误恢复
++
++每项功能都应保留启动日志、sysfs 状态和失败复现步骤。
++
++### 5. 独立重构摄像头驱动
++
++- 先完成 `cn3927e` VCM 驱动和 binding
++- 将 `s5k3l6xx` 改为标准两 lane V4L2 subdev/runtime PM 实现
++- 修复控制范围、revision 检查、debugfs 生命周期和错误清理
++- 为 `gc5025` 补齐真实模式寄存器表和 streaming 初始化
++- 为三个 camera compatible 增加 binding
++- 在设备上完成 probe、media graph 和实际取流验证后再合入主配置
++
++## 当前结论
++
++Planck 的设备树、EC、电池、UCSI、DP HPD 和 QSEECOM 支持已经完成 6.18.2 API 级移植，并通过完整 `Image`、modules、DT binding 和定向 DT schema 构建。Fedora Workstation 已能启动并使用 GNOME、显示、触摸、Wi-Fi 和基本输入设备。
++
++当前主要剩余问题为：
++
++1. 移动网络仍被 modem `DeviceNotReady` 阻塞，虽然 SIM、QRTR、IPA、ModemManager 和 `rmnet_ipa0` 已出现。
++2. SoundWire 音频、UCM2、摄像头和 suspend/resume 尚未完成验证。
++
++参考项目 README 的测试平台是 Debian 12、Linux 6.16-rc2；这属于原项目的验证环境，不是 Planck 设备的发行版硬性要求。当前 Fedora 44 Workstation 已实机运行，现有故障均有独立的内核、固件或用户空间证据，不能归因于“发行版不支持”。
+diff --git a/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+new file mode 100644
+index 000000000..1462084e9
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+@@ -0,0 +1,1368 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * HUAWEI MateBook E (2019)
++ *
++ * Copyright (c) 2025, NewWheat
++ */
++
++/dts-v1/;
++
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
++#include <dt-bindings/input/gpio-keys.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/sound/qcom,q6afe.h>
++#include <dt-bindings/sound/qcom,q6asm.h>
++#include <dt-bindings/sound/qcom,wcd934x.h>
++#include "sdm850.dtsi"
++#include "sdm845-wcd9340.dtsi"
++#include "pm8998.dtsi"
++
++/delete-node/ &rmtfs_mem;
++/delete-node/ &qseecom_mem;
++/delete-node/ &wlan_msa_mem;
++/delete-node/ &slpi_mem;
++/delete-node/ &ipa_fw_mem;
++/delete-node/ &ipa_gsi_mem;
++/delete-node/ &gpu_mem;
++/delete-node/ &mpss_region;
++/delete-node/ &adsp_mem;
++/delete-node/ &cdsp_mem;
++/delete-node/ &venus_mem;
++/delete-node/ &mba_region;
++/delete-node/ &spss_mem;
++/delete-node/ &cont_splash_mem;
++
++/ {
++	model = "HUAWEI MateBook E (2019)";
++	compatible = "huawei,planck", "qcom,sdm845";
++	chassis-type = "convertible";
++
++	aliases {
++		serial0 = &uart9;
++		serial1 = &uart6;
++	};
++
++	chosen {
++		// stdout-path = "serial0:115200n8";
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&mode_pin_active &volume_up_gpio>;
++
++		switch-mode {
++			gpios = <&tlmm 79 GPIO_ACTIVE_HIGH>;
++			linux,input-type = <EV_SW>;
++			linux,code = <SW_TABLET_MODE>;
++			wakeup-source;
++		};
++
++		key-vol-up {
++			label = "Volume up";
++			linux,code = <KEY_VOLUMEUP>;
++			gpios = <&pm8998_gpios 6 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++			wakeup-source;
++		};
++	};
++
++	reserved-memory {
++		rmtfs_mem: rmtfs-mem@99000000 {
++			compatible = "qcom,rmtfs-mem";
++			reg = <0 0x99000000 0 0x200000>;
++			no-map;
++
++			qcom,client-id = <1>;
++			qcom,vmid = <15>;
++		};
++
++		cont_splash_mem: cont-splash-mem@80100000 {
++			reg = <0 0x80100000 0 0xd00000>;
++			no-map;
++		};
++
++		qseecom_mem: qseecom-mem@8b500000 {
++			reg = <0 0x8b500000 0 0xa00000>;
++			no-map;
++		};
++
++		wlan_msa_mem: wlan-msa-mem@8c400000 {
++			reg = <0 0x8c400000 0 0x100000>;
++			no-map;
++		};
++
++		slpi_mem: slpi-mem@8c500000 {
++			reg = <0 0x8c500000 0 0x1200000>;
++			no-map;
++		};
++
++		ipa_fw_mem: ipa-fw-mem@8d700000 {
++			reg = <0 0x8d700000 0 0x100000>;
++			no-map;
++		};
++
++		gpu_mem: gpu-mem@99200000 {
++			reg = <0 0x99200000 0 0x5000>;
++			no-map;
++		};
++
++		mpss_region: mpss-region@8e000000 {
++			reg = <0 0x8e000000 0 0x8000000>;
++			no-map;
++		};
++
++		adsp_mem: adsp-mem@96000000 {
++			reg = <0 0x96000000 0 0x2000000>;
++			no-map;
++		};
++
++		cdsp_mem: cdsp-mem@98000000 {
++			reg = <0 0x98000000 0 0x800000>;
++			no-map;
++		};
++
++		venus_mem: venus-mem@98800000 {
++			reg = <0 0x98800000 0 0x500000>;
++			no-map;
++		};
++
++		mba_region: mba-region@98d00000 {
++			reg = <0 0x98d00000 0 0x200000>;
++			no-map;
++		};
++
++		spss_mem: spss-mem@98f00000 {
++			reg = <0 0x98f00000 0 0x100000>;
++			no-map;
++		};
++	};
++
++	sw_edp_1p2: edp-1p2-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "sw_edp_1p2";
++
++		regulator-min-microvolt = <1200000>;
++		regulator-max-microvolt = <1200000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&sw_edp_1p2_en>;
++
++		gpio = <&pm8998_gpios 9 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++
++		vin-supply = <&vreg_l2a_1p2>;
++	};
++
++	sn65dsi86_refclk: sn65dsi86-refclk {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++
++		clock-frequency = <19200000>;
++	};
++
++	vph_pwr: regulator-vph-pwr {
++		compatible = "regulator-fixed";
++		regulator-name = "vph_pwr";
++
++		regulator-min-microvolt = <3700000>;
++		regulator-max-microvolt = <3700000>;
++
++		regulator-always-on;
++	};
++
++	vlcm_3v3: regulator-vlcm-3v3 {
++		compatible = "regulator-fixed";
++		regulator-name = "vlcm_3v3";
++
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++
++		gpio = <&tlmm 88 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++
++		vin-supply = <&vph_pwr>;
++	};
++
++	cam0_dvdd_1v05: cam0-dvdd-1v05-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_dvdd_1v05";
++
++		regulator-min-microvolt = <1050000>;
++		regulator-max-microvolt = <1050000>;
++
++		gpio = <&tlmm 61 GPIO_ACTIVE_HIGH>;
++
++		enable-active-high;
++		regulator-boot-on;
++
++		vin-supply = <&vreg_s4a_1p8>;
++	};
++
++	cam1_dvdd_1v2: cam1-dvdd-1v2-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam1_dvdd_1v2";
++
++		regulator-min-microvolt = <1200000>;
++		regulator-max-microvolt = <1200000>;
++
++		gpio = <&tlmm 60 GPIO_ACTIVE_HIGH>;
++
++		enable-active-high;
++		regulator-boot-on;
++
++		vin-supply = <&vreg_s4a_1p8>;
++	};
++
++	cam0_avdd_2v8: cam0-avdd-2v8-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_avdd_2v8";
++
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++
++		gpio = <&tlmm 63 GPIO_ACTIVE_HIGH>;
++
++		enable-active-high;
++		regulator-boot-on;
++
++		vin-supply = <&vph_pwr>;
++	};
++
++	cam1_avdd_2v8: cam1-avdd-2v8-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam1_avdd_2v8";
++
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++
++		gpio = <&tlmm 62 GPIO_ACTIVE_HIGH>;
++
++		enable-active-high;
++		regulator-boot-on;
++
++		vin-supply = <&vph_pwr>;
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_indicator_en>;
++
++		led: camera_indicator_led {
++			label = "white:camera-indicator";
++			function = LED_FUNCTION_INDICATOR;
++			color = <LED_COLOR_ID_WHITE>;
++			gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
++			linux,default-trigger = "none";
++			default-state = "off";
++			/* Reuse until a camera-active LED trigger is available. */
++			panic-indicator;
++		};
++	};
++};
++
++&adsp_pas {
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/qcadsp850.mbn";
++	status = "okay";
++};
++
++&apps_rsc {
++	regulators-0 {
++		compatible = "qcom,pm8998-rpmh-regulators";
++		qcom,pmic-id = "a";
++
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++		vdd-s6-supply = <&vph_pwr>;
++		vdd-s7-supply = <&vph_pwr>;
++		vdd-s8-supply = <&vph_pwr>;
++		vdd-s9-supply = <&vph_pwr>;
++		vdd-s10-supply = <&vph_pwr>;
++		vdd-s11-supply = <&vph_pwr>;
++		vdd-s12-supply = <&vph_pwr>;
++		vdd-s13-supply = <&vph_pwr>;
++		vdd-l1-l27-supply = <&vreg_s7a_1p025>;
++		vdd-l2-l8-l17-supply = <&vreg_s3a_1p35>;
++		vdd-l3-l11-supply = <&vreg_s7a_1p025>;
++		vdd-l4-l5-supply = <&vreg_s7a_1p025>;
++		vdd-l6-supply = <&vph_pwr>;
++		vdd-l7-l12-l14-l15-supply = <&vreg_s5a_2p04>;
++		vdd-l26-supply = <&vreg_s3a_1p35>;
++		vin-lvs-1-2-supply = <&vreg_s4a_1p8>;
++
++		vreg_s2a_1p125: smps2 {
++			regulator-min-microvolt = <1100000>;
++			regulator-max-microvolt = <1100000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s3a_1p35: smps3 {
++			regulator-min-microvolt = <1352000>;
++			regulator-max-microvolt = <1352000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s4a_1p8: smps4 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++
++			enable-active-high;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		vreg_s5a_2p04: smps5 {
++			regulator-min-microvolt = <1904000>;
++			regulator-max-microvolt = <2040000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s7a_1p025: smps7 {
++			regulator-min-microvolt = <900000>;
++			regulator-max-microvolt = <1028000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vdd_qusb_hs0:
++		vdda_hp_pcie_core:
++		vdda_mipi_csi0_0p9:
++		vdda_mipi_csi1_0p9:
++		vdda_mipi_csi2_0p9:
++		vdda_mipi_dsi0_pll:
++		vdda_mipi_dsi1_pll:
++		vdda_qlink_lv:
++		vdda_qlink_lv_ck:
++		vdda_qrefs_0p875:
++		vdda_pcie_core:
++		vdda_pll_cc_ebi01:
++		vdda_pll_cc_ebi23:
++		vdda_sp_sensor:
++		vdda_ufs1_core:
++		vdda_ufs2_core:
++		vdda_usb1_ss_core:
++		vdda_usb2_ss_core:
++		vreg_l1a_0p875: ldo1 {
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <880000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vddpx_10:
++		vreg_l2a_1p2: ldo2 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++		};
++
++		vreg_l3a_1p0: ldo3 {
++			regulator-min-microvolt = <1000000>;
++			regulator-max-microvolt = <1000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vdd_wcss_cx:
++		vdd_wcss_mx:
++		vdda_wcss_pll:
++		vreg_l5a_0p8: ldo5 {
++			regulator-min-microvolt = <800000>;
++			regulator-max-microvolt = <800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vddpx_13:
++		vreg_l6a_1p8: ldo6 {
++			regulator-min-microvolt = <1856000>;
++			regulator-max-microvolt = <1856000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7a_1p8: ldo7 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l8a_1p2: ldo8 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1248000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l9a_1p8: ldo9 {
++			regulator-min-microvolt = <1704000>;
++			regulator-max-microvolt = <2928000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l10a_1p8: ldo10 {
++			regulator-min-microvolt = <1704000>;
++			regulator-max-microvolt = <2928000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l11a_1p0: ldo11 {
++			regulator-min-microvolt = <1000000>;
++			regulator-max-microvolt = <1048000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vdd_qfprom:
++		vdd_qfprom_sp:
++		vdda_apc1_cs_1p8:
++		vdda_gfx_cs_1p8:
++		vdda_qrefs_1p8:
++		vdda_qusb_hs0_1p8:
++		vddpx_11:
++		vreg_l12a_1p8: ldo12 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vddpx_2:
++		vreg_l13a_2p95: ldo13 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l14a_1p88: ldo14 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++		};
++
++		vreg_l15a_1p8: ldo15 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l16a_2p7: ldo16 {
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2704000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l17a_1p3: ldo17 {
++			regulator-min-microvolt = <1304000>;
++			regulator-max-microvolt = <1304000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l18a_2p7: ldo18 {
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l19a_3p0: ldo19 {
++			regulator-min-microvolt = <2856000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l20a_2p95: ldo20 {
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l21a_2p95: ldo21 {
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l22a_2p85: ldo22 {
++			regulator-min-microvolt = <2850000>;
++			regulator-max-microvolt = <2864000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++
++			regulator-always-on;
++		};
++
++		vreg_l23a_3p3: ldo23 {
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3312000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vdda_qusb_hs0_3p1:
++		vreg_l24a_3p075: ldo24 {
++			regulator-min-microvolt = <3088000>;
++			regulator-max-microvolt = <3088000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l25a_3p3: ldo25 {
++			regulator-min-microvolt = <3300000>;
++			regulator-max-microvolt = <3312000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vdda_hp_pcie_1p2:
++		vdda_hv_ebi0:
++		vdda_hv_ebi1:
++		vdda_hv_ebi2:
++		vdda_hv_ebi3:
++		vdda_mipi_csi_1p25:
++		vdda_mipi_dsi0_1p2:
++		vdda_mipi_dsi1_1p2:
++		vdda_pcie_1p2:
++		vdda_ufs1_1p2:
++		vdda_ufs2_1p2:
++		vdda_usb1_ss_1p2:
++		vdda_usb2_ss_1p2:
++		vreg_l26a_1p2: ldo26 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l28a_3p0: ldo28 {
++			regulator-min-microvolt = <2856000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_lvs1a_1p8: lvs1 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++
++			regulator-always-on;
++		};
++
++		vreg_lvs2a_1p8: lvs2 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++	};
++
++	regulators-1 {
++		compatible = "qcom,pm8005-rpmh-regulators";
++		qcom,pmic-id = "c";
++
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++
++		vreg_s2c_0p752: smps2 {
++			regulator-min-microvolt = <752000>;
++			regulator-max-microvolt = <752000>;
++		};
++	};
++};
++
++&apps_smmu {
++	/delete-property/ dma-coherent;
++};
++
++&camss {
++	status = "okay";
++
++	vdda-phy-supply = <&vdda_mipi_csi0_0p9>;
++	vdda-pll-supply = <&vdda_mipi_csi_1p25>;
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		port@0 {
++			reg = <0>;
++			csiphy0_in: endpoint {
++				data-lanes = <0 1>;
++				remote-endpoint = <&s5k3l6xx_out>;
++			};
++		};
++
++		port@1 {
++			reg = <1>;
++			csiphy1_in: endpoint {
++				data-lanes = <0 1>;
++				remote-endpoint = <&gc5025_out>;
++			};
++		};
++	};
++};
++
++&cci {
++	status = "okay";
++};
++
++&cci_i2c0 {
++	cn3927e: vcm@c {
++		status = "okay";
++		compatible = "chipnext,cn3927e";
++		reg = <0x0c>;
++
++		vcc-supply = <&vreg_lvs1a_1p8>;
++	};
++
++	s5k3l6xx: rear-camera@10 {
++		status = "okay";
++		compatible = "samsung,s5k3l6xx";
++		reg = <0x10>;
++
++		clocks = <&clock_camcc CAM_CC_MCLK0_CLK>;
++		clock-names = "mclk";
++		clock-frequency = <24000000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam0_default>;
++
++		rstn-gpios = <&tlmm 23 GPIO_ACTIVE_LOW>;
++
++		vdda-supply = <&cam0_avdd_2v8>;
++		vddd-supply = <&cam0_dvdd_1v05>;
++		vddio-supply = <&vreg_lvs1a_1p8>;
++
++		lens-focus = <&cn3927e>;
++		orientation = <1>;
++		rotation = <0>;
++
++		port {
++			s5k3l6xx_out: endpoint {
++				data-lanes = <1 2>;
++				remote-endpoint = <&csiphy0_in>;
++			};
++		};
++	};
++
++	eeprom@50 {
++		compatible = "atmel,24c02";
++		reg = <0x50>;
++		read-only;
++	};
++};
++
++&cci_i2c1 {
++	gc5025: front-camera@36 {
++		status = "okay";
++		compatible = "galaxycore,gc5025";
++		reg = <0x36>;
++
++		clocks = <&clock_camcc CAM_CC_MCLK1_CLK>;
++		clock-names = "xvclk";
++		clock-frequency = <24000000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam1_default>;
++
++		reset-gpios = <&tlmm 9 GPIO_ACTIVE_LOW>;
++
++		avdd-supply = <&cam1_avdd_2v8>;
++		dvdd-supply = <&cam1_dvdd_1v2>;
++		dovdd-supply = <&vreg_lvs1a_1p8>;
++
++		orientation = <0>;
++		rotation = <0>;
++
++		port {
++			gc5025_out: endpoint {
++				remote-endpoint = <&csiphy1_in>;
++				data-lanes = <1 2>;
++			};
++		};
++	};
++};
++
++&cdsp_pas {
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/qccdsp850.mbn";
++	status = "okay";
++};
++
++&gcc {
++	protected-clocks = <GCC_QSPI_CORE_CLK>,
++			   <GCC_QSPI_CORE_CLK_SRC>,
++			   <GCC_QSPI_CNOC_PERIPH_AHB_CLK>,
++			   <GCC_LPASS_Q6_AXI_CLK>,
++			   <GCC_LPASS_SWAY_CLK>;
++};
++
++&gpu {
++	status = "okay";
++	zap-shader {
++		memory-region = <&gpu_mem>;
++		firmware-name = "qcom/sdm850/HUAWEI/AL09/qcdxkmsuc850.mbn";
++	};
++};
++
++&i2c3 {
++	status = "okay";
++	clock-frequency = <400000>;
++};
++
++&i2c5 {
++	status = "okay";
++	clock-frequency = <400000>;
++
++	touchscreen: hid@5d {
++		compatible = "hid-over-i2c";
++		reg = <0x5d>;
++		hid-descr-addr = <0x1>;
++
++		interrupts-extended = <&tlmm 125 IRQ_TYPE_LEVEL_LOW>;
++		wakeup-source;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&i2c5_hid_active>;
++	};
++};
++
++&i2c7 {
++	status = "okay";
++	clock-frequency = <400000>;
++
++	embedded_controller: ec@76 {
++		compatible = "huawei,planck-ec";
++		reg = <0x76>;
++
++		status = "okay";
++
++		interrupts-extended = <&tlmm 40 IRQ_TYPE_LEVEL_LOW>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&ec_int_default>;
++
++		connector {
++			compatible = "usb-c-connector";
++			power-role = "dual";
++			data-role = "host";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					ucsi0_hs_in: endpoint {
++						remote-endpoint = <&usb_1_dwc3_hs>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					ucsi0_ss_in: endpoint {
++						remote-endpoint = <&usb_1_qmpphy_out>;
++					};
++				};
++
++				port@2 {
++					reg = <2>;
++
++					ucsi0_sbu: endpoint {
++					};
++				};
++			};
++		};
++	};
++};
++
++&i2c10 {
++	status = "okay";
++	clock-frequency = <400000>;
++
++	sn65dsi86: bridge@2c {
++		compatible = "ti,sn65dsi86";
++		reg = <0x2c>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&sn65dsi86_pin_active>;
++
++		enable-gpios = <&tlmm 96 GPIO_ACTIVE_HIGH>;
++
++		vcca-supply = <&sw_edp_1p2>;
++		vcc-supply = <&sw_edp_1p2>;
++		vpll-supply = <&vreg_l14a_1p88>;
++		vccio-supply = <&vreg_l14a_1p88>;
++
++		clocks = <&sn65dsi86_refclk>;
++		clock-names = "refclk";
++
++		no-hpd;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++				sn65dsi86_in: endpoint {
++					remote-endpoint = <&mdss_dsi0_out>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++				sn65dsi86_out: endpoint {
++					remote-endpoint = <&panel_in_edp>;
++				};
++			};
++		};
++
++		aux-bus {
++			panel: panel {
++				compatible = "innolux,p120zdg-bf1";
++				power-supply = <&vlcm_3v3>;
++
++				port {
++					panel_in_edp: endpoint {
++						remote-endpoint = <&sn65dsi86_out>;
++					};
++				};
++			};
++		};
++	};
++};
++
++&i2c12 {
++	status = "okay";
++	clock-frequency = <400000>;
++};
++
++&ipa {
++	status = "okay";
++	qcom,gsi-loader = "self";
++	memory-region = <&ipa_fw_mem>;
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/ipa_fws.elf";
++};
++
++&lpasscc {
++	status = "okay";
++};
++
++&mdss {
++	status = "okay";
++};
++
++&mdss_dp {
++	status = "okay";
++
++	vdda-1p2-supply = <&vreg_l26a_1p2>;
++	vdda-0p9-supply = <&vreg_l1a_0p875>;
++
++	#sound-dai-cells = <0>;
++	data-lanes = <0 1>;
++};
++
++&mdss_dsi0 {
++	status = "okay";
++	vdda-supply = <&vdda_mipi_dsi0_1p2>;
++
++	ports {
++		port@1 {
++			endpoint {
++				remote-endpoint = <&sn65dsi86_in>;
++				data-lanes = <0 1 2 3>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_phy {
++	status = "okay";
++	vdds-supply = <&vdda_mipi_dsi0_pll>;
++};
++
++&mss_pil {
++	status = "okay";
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/qcdsp1v2850.mbn",
++			"qcom/sdm850/HUAWEI/AL09/qcdsp2850.mbn";
++};
++
++&pm8998_gpios {
++	sw_edp_1p2_en: pm8998-gpio9-state {
++		pins = "gpio9";
++		function = "normal";
++
++		bias-disable;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_NO>;
++	};
++
++	volume_up_gpio: pm8998-gpio6-state {
++		pins = "gpio6";
++		function = "normal";
++
++		input-enable;
++		bias-pull-up;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_NO>;
++	};
++};
++
++&pm8998_pwrkey {
++	status = "okay";
++	wakeup-source;
++};
++
++&pm8998_resin {
++	linux,code = <KEY_VOLUMEDOWN>;
++	status = "okay";
++	wakeup-source;
++};
++
++&pm8998_rtc {
++	qcom,uefi-rtc-info;
++};
++
++&qup_i2c3_default {
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qup_i2c5_default {
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qup_i2c7_default {
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qup_i2c10_default {
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qup_i2c12_default {
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&qupv3_id_1 {
++	status = "okay";
++};
++
++&q6asmdai {
++	dai@0 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
++	};
++
++	dai@1 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA2>;
++	};
++
++	dai@2 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
++	};
++
++	dai@3 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA4>;
++	};
++
++	dai@4 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA5>;
++	};
++};
++
++&sdhc_2 {
++	status = "okay";
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdc2_default_state &sdc2_card_det_n>;
++
++	vmmc-supply = <&vreg_l21a_2p95>;
++	vqmmc-supply = <&vddpx_2>;
++
++	bus-width = <4>;
++	cd-gpios = <&tlmm 126 GPIO_ACTIVE_HIGH>;
++};
++
++&slpi_pas {
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/qcslpi850.mbn";
++	status = "okay";
++};
++
++&spi8 {
++	status = "okay";
++};
++
++&sound {
++	compatible = "lenovo,yoga-c630-sndcard", "qcom,sdm845-sndcard";
++	model = "HUAWEI-PAK_AL09-M1040";
++
++	status = "okay";
++
++	audio-routing =
++		"RX_BIAS", "MCLK",
++		"AMIC2", "MIC BIAS2",
++		"DMIC0", "MCLK",	/* Bottom Mic */
++		"DMIC0", "MIC BIAS1",
++		"DMIC2", "MCLK",	/* Top Mic */
++		"DMIC2", "MIC BIAS3",
++		"SpkrLeft IN", "SPK1 OUT",
++		"SpkrRight IN", "SPK2 OUT";
++
++	mm1-dai-link {
++		link-name = "MultiMedia1";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
++		};
++	};
++
++	mm2-dai-link {
++		link-name = "MultiMedia2";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
++		};
++	};
++
++	mm3-dai-link {
++		link-name = "MultiMedia3";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA3>;
++		};
++	};
++
++	mm4-dai-link {
++		link-name = "MultiMedia4";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA4>;
++		};
++	};
++
++	mm5-dai-link {
++		link-name = "MultiMedia5";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA5>;
++		};
++	};
++
++	slim-dai-link {
++		link-name = "SLIM Playback";
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&left_spkr>, <&right_spkr>, <&swm 0>, <&wcd9340 AIF1_PB>;
++		};
++	};
++
++	slim-cap-dai-link {
++		link-name = "SLIM Capture";
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_TX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&wcd9340 AIF1_CAP>;
++		};
++	};
++
++	slim-wcd-dai-link {
++		link-name = "SLIM WCD Playback";
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_1_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&wcd9340 AIF2_PB>;
++		};
++	};
++
++	displayport-dai-link {
++		link-name = "DisplayPort Playback";
++		cpu {
++			sound-dai = <&q6afedai DISPLAY_PORT_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&mdss_dp>;
++		};
++	};
++};
++
++&tlmm {
++	gpio-reserved-ranges = <0 4>, <81 4>;
++
++	cam0_default: cam0_default {
++		rst {
++			pins = "gpio23";
++			function = "gpio";
++
++			drive-strength = <2>;
++			bias-disable;
++		};
++
++		mclk0 {
++			pins = "gpio13";
++			function = "cam_mclk";
++
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
++	cam1_default: cam1_default {
++		rst {
++			pins = "gpio9";
++			function = "gpio";
++
++			drive-strength = <2>;
++			bias-disable;
++		};
++
++		mclk1 {
++			pins = "gpio14";
++			function = "cam_mclk";
++
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
++	cam_indicator_en: cam-indicator-en-state {
++		pins = "gpio12";
++		function = "gpio";
++
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	sn65dsi86_pin_active: sn65dsi86-enable-state {
++		pins = "gpio96";
++		function = "gpio";
++
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	i2c5_hid_active: i2c5-hid-active-state {
++		pins = "gpio125";
++		function = "gpio";
++
++		input-enable;
++		bias-pull-up;
++		drive-strength = <2>;
++	};
++
++	mode_pin_active: mode-pin-state {
++		pins = "gpio79";
++		function = "gpio";
++
++		bias-disable;
++	};
++
++	ec_int_default: ec-int-default-state {
++		pins = "gpio40";
++		function = "gpio";
++
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	sdc2_default_state: sdc2-default-state {
++		clk-pins {
++			pins = "sdc2_clk";
++			bias-disable;
++			drive-strength = <16>;
++		};
++
++		cmd-pins {
++			pins = "sdc2_cmd";
++			bias-pull-up;
++			drive-strength = <16>;
++		};
++
++		data-pins {
++			pins = "sdc2_data";
++			bias-pull-up;
++			drive-strength = <16>;
++		};
++	};
++
++	sdc2_card_det_n: sd-card-det-n-state {
++		pins = "gpio126";
++		function = "gpio";
++		bias-pull-up;
++	};
++};
++
++&uart6 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&qup_uart6_4pin>;
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,wcn3990-bt";
++		local-bd-address = [00 07 64 21 90 39];
++
++		vddio-supply = <&vreg_s4a_1p8>;
++		vddxo-supply = <&vreg_l7a_1p8>;
++		vddrf-supply = <&vreg_l17a_1p3>;
++		vddch0-supply = <&vreg_l25a_3p3>;
++		vddch1-supply = <&vreg_l23a_3p3>;
++		max-speed = <3200000>;
++	};
++};
++
++&uart9 {
++	status = "okay";
++};
++
++&ufs_mem_hc {
++	status = "okay";
++
++	reset-gpios = <&tlmm 150 GPIO_ACTIVE_LOW>;
++
++	vcc-supply = <&vreg_l20a_2p95>;
++	vcc-max-microamp = <600000>;
++};
++
++&ufs_mem_phy {
++	status = "okay";
++
++	vdda-phy-supply = <&vdda_ufs1_core>;
++	vdda-pll-supply = <&vdda_ufs1_1p2>;
++};
++
++&usb_1 {
++	status = "okay";
++};
++
++&usb_1_dwc3 {
++	dr_mode = "host";
++};
++
++&usb_1_dwc3_hs {
++	remote-endpoint = <&ucsi0_hs_in>;
++};
++
++&usb_1_hsphy {
++	status = "okay";
++
++	vdd-supply = <&vdda_usb1_ss_core>;
++	vdda-pll-supply = <&vdda_qusb_hs0_1p8>;
++	vdda-phy-dpdm-supply = <&vdda_qusb_hs0_3p1>;
++
++	qcom,imp-res-offset-value = <8>;
++	qcom,hstx-trim-value = <QUSB2_V2_HSTX_TRIM_21_6_MA>;
++	qcom,preemphasis-level = <QUSB2_V2_PREEMPHASIS_5_PERCENT>;
++	qcom,preemphasis-width = <QUSB2_V2_PREEMPHASIS_WIDTH_HALF_BIT>;
++};
++
++&usb_1_qmpphy {
++	status = "okay";
++
++	vdda-phy-supply = <&vdda_usb1_ss_1p2>;
++	vdda-pll-supply = <&vdda_usb1_ss_core>;
++};
++
++&usb_1_qmpphy_out {
++	remote-endpoint = <&ucsi0_ss_in>;
++};
++
++&usb_2 {
++	status = "okay";
++};
++
++&usb_2_dwc3 {
++	dr_mode = "host";
++};
++
++&usb_2_hsphy {
++	status = "okay";
++
++	vdd-supply = <&vdda_usb2_ss_core>;
++	vdda-pll-supply = <&vdda_qusb_hs0_1p8>;
++	vdda-phy-dpdm-supply = <&vdda_qusb_hs0_3p1>;
++
++	qcom,imp-res-offset-value = <8>;
++	qcom,hstx-trim-value = <QUSB2_V2_HSTX_TRIM_22_8_MA>;
++};
++
++&usb_2_qmpphy {
++	status = "okay";
++
++	vdda-phy-supply = <&vdda_usb2_ss_1p2>;
++	vdda-pll-supply = <&vdda_usb2_ss_core>;
++};
++
++&venus {
++	status = "okay";
++	firmware-name = "qcom/sdm850/HUAWEI/AL09/qcvss850.mbn";
++};
++
++&wcd9340 {
++	reset-gpios = <&tlmm 64 GPIO_ACTIVE_HIGH>;
++	vdd-buck-supply = <&vreg_s4a_1p8>;
++	vdd-buck-sido-supply = <&vreg_s4a_1p8>;
++	vdd-tx-supply = <&vreg_s4a_1p8>;
++	vdd-rx-supply = <&vreg_s4a_1p8>;
++	vdd-io-supply = <&vreg_s4a_1p8>;
++	qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000
++						 500000 500000 500000 500000>;
++	qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
++	qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
++	qcom,micbias1-microvolt = <1800000>;
++	qcom,micbias2-microvolt = <2700000>;
++	qcom,micbias3-microvolt = <1800000>;
++
++	swm: soundwire@c85 {
++		left_spkr: speaker@0,3 {
++			compatible = "sdw10217211000";
++			reg = <0 3>;
++			powerdown-gpios = <&wcdgpio 1 GPIO_ACTIVE_LOW>;
++			#thermal-sensor-cells = <0>;
++			sound-name-prefix = "SpkrLeft";
++			#sound-dai-cells = <0>;
++		};
++
++		right_spkr: speaker@0,4 {
++			compatible = "sdw10217211000";
++			reg = <0 4>;
++			powerdown-gpios = <&wcdgpio 2 GPIO_ACTIVE_LOW>;
++			#thermal-sensor-cells = <0>;
++			sound-name-prefix = "SpkrRight";
++			#sound-dai-cells = <0>;
++		};
++	};
++};
++
++&wifi {
++	status = "okay";
++
++	vdd-0.8-cx-mx-supply = <&vreg_l5a_0p8>;
++	vdd-1.8-xo-supply = <&vreg_l7a_1p8>;
++	vdd-1.3-rfa-supply = <&vreg_l17a_1p3>;
++	vdd-3.3-ch0-supply = <&vreg_l25a_3p3>;
++	vdd-3.3-ch1-supply = <&vreg_l23a_3p3>;
++
++	qcom,snoc-host-cap-8bit-quirk;
++	qcom,calibration-variant = "Huawei_Planck";
++};
+diff --git a/drivers/platform/arm64/huawei-planck-ec.c b/drivers/platform/arm64/huawei-planck-ec.c
+new file mode 100644
+index 000000000..19d8f59fe
+--- /dev/null
++++ b/drivers/platform/arm64/huawei-planck-ec.c
+@@ -0,0 +1,329 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (C) 2024-2025
++ *
++ * NewWheat <newwheatzjz@outlook.com>
++ */
++#include <linux/auxiliary_bus.h>
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/i2c.h>
++#include <linux/input.h>
++#include <linux/irqreturn.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/notifier.h>
++#include <linux/platform_data/huawei-planck-ec.h>
++
++#define PLANCK_EC_READ_EVENT_REG		0x31
++#define PLANCK_EC_READ_COMMON_REQ_REG		0x21
++#define PLANCK_EC_READ_COMMON_RESP_REG		0x21
++#define PLANCK_EC_READ_UCSI_REQ_REG		0xa2
++#define PLANCK_EC_READ_UCSI_RESP_REG		0xa0
++
++#define PLANCK_EC_WRITE_BACKLIGHT_REG		0x20
++#define PLANCK_EC_WRITE_UCSI_REG		0xa1
++
++#define PLANCK_EC_WRITE_BACKLIGHT_CMD		0xff
++
++#define PLANCK_EC_BACKLIGHT_DEFAULT		127
++#define PLANCK_EC_BACKLIGHT_MAX		255
++
++#define PLANCK_EC_EVENT_LID_OPEN		0x20
++#define PLANCK_EC_EVENT_LID_CLOSE		0x21
++
++struct planck_ec {
++	struct i2c_client *client;
++	struct mutex lock; /* Serializes all EC transactions. */
++	struct blocking_notifier_head notifier_list;
++	struct backlight_device *bl;
++	struct input_dev *idev;
++};
++
++static int planck_ec_read_event(struct planck_ec *ec, u8 *data)
++{
++	struct i2c_client *client = ec->client;
++	int ret;
++
++	guard(mutex)(&ec->lock);
++
++	ret = i2c_smbus_read_byte_data(client, PLANCK_EC_READ_EVENT_REG);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret, "failed to read event\n");
++
++	*data = ret;
++	return 0;
++}
++
++static int planck_ec_read_common(struct planck_ec *ec, u8 cmd, u8 *data, u8 data_len)
++{
++	struct i2c_client *client = ec->client;
++	int ret;
++
++	guard(mutex)(&ec->lock);
++
++	ret = i2c_smbus_write_byte_data(client,
++					PLANCK_EC_READ_COMMON_REQ_REG, cmd);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to request command %#x\n", cmd);
++
++	ret = i2c_smbus_read_i2c_block_data(client,
++					    PLANCK_EC_READ_COMMON_RESP_REG,
++					    data_len, data);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to read command %#x\n", cmd);
++	if (ret != data_len)
++		return dev_err_probe(&client->dev, -EPROTO,
++				     "short response for command %#x\n", cmd);
++
++	return 0;
++}
++
++static int planck_ec_read_ucsi(struct planck_ec *ec, u8 cmd, u8 *data, u8 data_len)
++{
++	struct i2c_client *client = ec->client;
++	int ret;
++
++	guard(mutex)(&ec->lock);
++
++	ret = i2c_smbus_write_byte_data(client,
++					PLANCK_EC_READ_UCSI_REQ_REG, cmd);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to request UCSI command %#x\n", cmd);
++
++	ret = i2c_smbus_read_i2c_block_data(client,
++					    PLANCK_EC_READ_UCSI_RESP_REG,
++					    data_len, data);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to read UCSI command %#x\n", cmd);
++	if (ret != data_len)
++		return dev_err_probe(&client->dev, -EPROTO,
++				     "short UCSI response for command %#x\n", cmd);
++
++	return 0;
++}
++
++static int planck_ec_write_backlight(struct planck_ec *ec, u8 *data)
++{
++	struct i2c_client *client = ec->client;
++	u8 tmp[2] = { PLANCK_EC_WRITE_BACKLIGHT_CMD, *data };
++	int ret;
++
++	guard(mutex)(&ec->lock);
++
++	ret = i2c_smbus_write_i2c_block_data(client,
++					     PLANCK_EC_WRITE_BACKLIGHT_REG,
++					     sizeof(tmp), tmp);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to set backlight\n");
++
++	return 0;
++}
++
++static int planck_ec_write_ucsi(struct planck_ec *ec, u8 *data, u8 data_len)
++{
++	struct i2c_client *client = ec->client;
++	int ret;
++
++	guard(mutex)(&ec->lock);
++
++	ret = i2c_smbus_write_i2c_block_data(client,
++					     PLANCK_EC_WRITE_UCSI_REG,
++					     data_len, data);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to write UCSI data\n");
++
++	return 0;
++}
++
++/* Common APIs */
++
++int planck_ec_transfer(struct planck_ec *ec, u8 cmd,
++		       u8 *data, u8 data_len,
++		       enum planck_ec_transfer_operation op)
++{
++	/* We sleep here to avoid -ENXIO caused by frequent i2c transfers */
++	usleep_range(13000, 15000);
++
++	switch (op) {
++	case PLANCK_EC_READ_EVENT:
++		return planck_ec_read_event(ec, data);
++
++	case PLANCK_EC_READ_COMMON:
++		return planck_ec_read_common(ec, cmd, data, data_len);
++
++	case PLANCK_EC_READ_UCSI:
++		return planck_ec_read_ucsi(ec, cmd, data, data_len);
++
++	case PLANCK_EC_WRITE_BACKLIGHT:
++		return planck_ec_write_backlight(ec, data);
++
++	case PLANCK_EC_WRITE_UCSI:
++		return planck_ec_write_ucsi(ec, data, data_len);
++
++	default:
++		return -EINVAL;
++	}
++}
++EXPORT_SYMBOL_GPL(planck_ec_transfer);
++
++int planck_ec_register_notify(struct planck_ec *ec, struct notifier_block *nb)
++{
++	return blocking_notifier_chain_register(&ec->notifier_list, nb);
++}
++EXPORT_SYMBOL_GPL(planck_ec_register_notify);
++
++void planck_ec_unregister_notify(struct planck_ec *ec, struct notifier_block *nb)
++{
++	blocking_notifier_chain_unregister(&ec->notifier_list, nb);
++}
++EXPORT_SYMBOL_GPL(planck_ec_unregister_notify);
++
++/* Backlight */
++
++static int planck_ec_backlight_update_status(struct backlight_device *bl)
++{
++	struct planck_ec *ec = bl_get_data(bl);
++	u8 brightness = backlight_get_brightness(bl);
++
++	return planck_ec_transfer(ec, 0, &brightness, sizeof(brightness),
++				  PLANCK_EC_WRITE_BACKLIGHT);
++}
++
++static const struct backlight_ops planck_ec_backlight_ops = {
++	.options = BL_CORE_SUSPENDRESUME,
++	.update_status = planck_ec_backlight_update_status,
++};
++
++static const struct backlight_properties planck_ec_backlight_props = {
++	.type = BACKLIGHT_RAW,
++	.scale = BACKLIGHT_SCALE_LINEAR,
++	.brightness = PLANCK_EC_BACKLIGHT_DEFAULT,
++	.max_brightness = PLANCK_EC_BACKLIGHT_MAX,
++};
++
++/* IRQ Handler */
++
++static irqreturn_t planck_ec_irq_handler(int irq, void *data)
++{
++	struct planck_ec *ec = data;
++	u8 id;
++	int ret;
++
++	ret = planck_ec_transfer(ec, 0, &id, sizeof(id),
++				 PLANCK_EC_READ_EVENT);
++	if (ret < 0)
++		return IRQ_HANDLED;
++
++	switch (id) {
++	case PLANCK_EC_EVENT_LID_OPEN:
++		input_report_switch(ec->idev, SW_LID, 0);
++		input_sync(ec->idev);
++		break;
++
++	case PLANCK_EC_EVENT_LID_CLOSE:
++		input_report_switch(ec->idev, SW_LID, 1);
++		input_sync(ec->idev);
++		break;
++
++	default:
++		blocking_notifier_call_chain(&ec->notifier_list, id, ec);
++	}
++
++	return IRQ_HANDLED;
++}
++
++static int planck_aux_init(struct device *parent, const char *name,
++			   struct planck_ec *ec)
++{
++	struct auxiliary_device *adev;
++
++	adev = devm_auxiliary_device_create(parent, name, ec);
++	if (!adev)
++		return -ENODEV;
++
++	return 0;
++}
++
++static int planck_ec_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct planck_ec *ec;
++	int ret;
++
++	ec = devm_kzalloc(dev, sizeof(*ec), GFP_KERNEL);
++	if (!ec)
++		return -ENOMEM;
++
++	mutex_init(&ec->lock);
++	ec->client = client;
++	BLOCKING_INIT_NOTIFIER_HEAD(&ec->notifier_list);
++
++	ec->bl = devm_backlight_device_register(dev,
++						"planck-ec-backlight", dev, ec,
++						&planck_ec_backlight_ops,
++						&planck_ec_backlight_props);
++
++	if (IS_ERR(ec->bl))
++		return dev_err_probe(dev, PTR_ERR(ec->bl),
++				     "failed to register backlight device\n");
++
++	backlight_update_status(ec->bl);
++
++	ec->idev = devm_input_allocate_device(dev);
++	if (!ec->idev)
++		return -ENOMEM;
++
++	ec->idev->name = "planck-ec-lid";
++	ec->idev->phys = "planck-ec/input0";
++	input_set_capability(ec->idev, EV_SW, SW_LID);
++
++	ret = input_register_device(ec->idev);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "Failed to register input device\n");
++
++	ret = devm_request_threaded_irq(dev, client->irq,
++					NULL, planck_ec_irq_handler,
++					IRQF_ONESHOT, dev_name(dev), ec);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to request IRQ\n");
++
++	ret = planck_aux_init(dev, PLANCK_DEV_PSY, ec);
++	if (ret < 0)
++		return ret;
++
++	return planck_aux_init(dev, PLANCK_DEV_UCSI, ec);
++}
++
++static const struct i2c_device_id planck_ec_id[] = {
++	{ "huawei-planck-ec", },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, planck_ec_id);
++
++static const struct of_device_id planck_ec_of_match[] = {
++	{ .compatible = "huawei,planck-ec", },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, planck_ec_of_match);
++
++static struct i2c_driver planck_ec_driver = {
++	.driver = {
++		.name = "huawei-planck-ec",
++		.of_match_table = planck_ec_of_match,
++	},
++	.probe = planck_ec_probe,
++	.id_table = planck_ec_id,
++};
++module_i2c_driver(planck_ec_driver);
++
++MODULE_DESCRIPTION("HUAWEI MateBook E (2019) embedded controller");
++MODULE_AUTHOR("NewWheat <newwheatzjz@outlook.com>");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/huawei-planck-battery.c b/drivers/power/supply/huawei-planck-battery.c
+new file mode 100644
+index 000000000..63e9bd788
+--- /dev/null
++++ b/drivers/power/supply/huawei-planck-battery.c
+@@ -0,0 +1,410 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (C) 2024-2025
++ *
++ * NewWheat <newwheatzjz@outlook.com>
++ */
++#include <linux/auxiliary_bus.h>
++#include <linux/bits.h>
++#include <linux/jiffies.h>
++#include <linux/module.h>
++#include <linux/notifier.h>
++#include <linux/power_supply.h>
++#include <linux/platform_data/huawei-planck-ec.h>
++
++#define PLANCK_EC_PSY_CACHE_TIME		5000
++
++#define PLANCK_EC_PSY_READ_DATA_CMD		0x80
++#define PLANCK_EC_PSY_READ_OEM_CMD		0x8c
++#define PLANCK_EC_PSY_READ_STATE_CMD		0xdd
++#define PLANCK_EC_PSY_READ_ONLINE_CMD		0xdb
++
++#define PLANCK_EC_PSY_BAT_PRESENT		BIT(1)
++#define PLANCK_EC_PSY_BAT_DISCHARGING		BIT(0)
++#define PLANCK_EC_PSY_BAT_CHARGING		BIT(1)
++
++#define PLANCK_EC_PSY_ADP_ONLINE		BIT(0)
++
++#define PLANCK_EC_PSY_EVENT_22		0x22
++#define PLANCK_EC_PSY_EVENT_23		0x23
++#define PLANCK_EC_PSY_EVENT_30		0x30
++#define PLANCK_EC_PSY_EVENT_31		0x31
++#define PLANCK_EC_PSY_EVENT_32		0x32
++
++struct planck_ec_psy_data {
++	__le16 null1;
++	__le16 serial_number;		/* _BIX */
++	__le16 design_capacity;		/* _BIX */
++	__le16 design_voltage;		/* _BIX */
++	__le16 null2;
++	__le16 null3;
++	__le16 null4;
++	__le16 null5;
++	__le16 voltage_now;		/* _BST */
++	__le16 current_now;		/* _BST */
++	__le16 last_full_capacity;		/* _BIX */
++	__le16 capacity_now;		/* _BST */
++	__le16 cycle_count;		/* _BIX */
++} __packed;
++
++struct planck_ec_psy {
++	struct planck_ec *ec;
++	struct device *dev;
++	struct fwnode_handle *fwnode;
++	struct notifier_block nb;
++	struct power_supply *bat_psy;
++	struct power_supply *adp_psy;
++	unsigned long last_status_update;
++	struct planck_ec_psy_data data;
++	u8 oem;		/* _BIX */
++	u8 state;		/* _BST */
++	u8 online;		/* _STA & _PSR */
++	char serial_number[6];
++};
++
++static int planck_ec_psy_update_data(struct planck_ec_psy *ec_psy)
++{
++	return planck_ec_transfer(ec_psy->ec,
++				  PLANCK_EC_PSY_READ_DATA_CMD,
++				  (u8 *)&ec_psy->data,
++				  sizeof(ec_psy->data),
++				  PLANCK_EC_READ_COMMON);
++}
++
++static int planck_ec_psy_info_update(struct planck_ec_psy *ec_psy)
++{
++	int ret;
++
++	ret = planck_ec_psy_update_data(ec_psy);
++	if (ret)
++		return ret;
++
++	ret = planck_ec_transfer(ec_psy->ec, PLANCK_EC_PSY_READ_OEM_CMD,
++				 &ec_psy->oem, sizeof(ec_psy->oem),
++				 PLANCK_EC_READ_COMMON);
++	if (ret)
++		return ret;
++
++	ret = planck_ec_transfer(ec_psy->ec, PLANCK_EC_PSY_READ_ONLINE_CMD,
++				 &ec_psy->online, sizeof(ec_psy->online),
++				 PLANCK_EC_READ_COMMON);
++	if (ret)
++		return ret;
++
++	snprintf(ec_psy->serial_number, sizeof(ec_psy->serial_number), "%u",
++		 le16_to_cpu(ec_psy->data.serial_number));
++
++	return 0;
++}
++
++static int planck_ec_psy_status_update(struct planck_ec_psy *ec_psy)
++{
++	int ret;
++
++	if (ec_psy->last_status_update &&
++	    time_before(jiffies, ec_psy->last_status_update +
++			msecs_to_jiffies(PLANCK_EC_PSY_CACHE_TIME)))
++		return 0;
++
++	ret = planck_ec_psy_update_data(ec_psy);
++	if (ret)
++		return ret;
++
++	ret = planck_ec_transfer(ec_psy->ec, PLANCK_EC_PSY_READ_STATE_CMD,
++				 &ec_psy->state, sizeof(ec_psy->state),
++				 PLANCK_EC_READ_COMMON);
++	if (ret)
++		return ret;
++
++	ec_psy->last_status_update = jiffies;
++	return 0;
++}
++
++/* Battery */
++
++static const char * const planck_ec_psy_bat_oem[] = {
++	"DYNAPACK",
++	"Sunwoda-S",
++};
++
++static bool planck_ec_psy_bat_is_charged(struct planck_ec_psy *ec_psy)
++{
++	if (le16_to_cpu(ec_psy->data.capacity_now) >=
++	    le16_to_cpu(ec_psy->data.design_capacity) ||
++	    le16_to_cpu(ec_psy->data.capacity_now) >=
++	    le16_to_cpu(ec_psy->data.last_full_capacity))
++		return true;
++
++	return false;
++}
++
++static int planck_battery_get_property(struct power_supply *psy,
++				       enum power_supply_property psp,
++				       union power_supply_propval *val)
++{
++	struct planck_ec_psy *ec_psy = power_supply_get_drvdata(psy);
++	int str_index = ec_psy->oem - 1;
++	u16 full_capacity;
++	int ret;
++
++	ret = planck_ec_psy_status_update(ec_psy);
++	if (ret)
++		return ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
++		if (planck_ec_psy_bat_is_charged(ec_psy))
++			val->intval = POWER_SUPPLY_STATUS_FULL;
++		else if (ec_psy->state & PLANCK_EC_PSY_BAT_DISCHARGING)
++			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
++		else if (ec_psy->state & PLANCK_EC_PSY_BAT_CHARGING)
++			val->intval = POWER_SUPPLY_STATUS_CHARGING;
++		break;
++
++	case POWER_SUPPLY_PROP_PRESENT:
++		val->intval = !!(ec_psy->online & PLANCK_EC_PSY_BAT_PRESENT);
++		break;
++
++	case POWER_SUPPLY_PROP_TECHNOLOGY:
++		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
++		break;
++
++	case POWER_SUPPLY_PROP_CYCLE_COUNT:
++		val->intval = le16_to_cpu(ec_psy->data.cycle_count);
++		break;
++
++	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
++		val->intval = le16_to_cpu(ec_psy->data.design_voltage) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		val->intval = le16_to_cpu(ec_psy->data.voltage_now) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_CURRENT_NOW:
++		val->intval = (s16)le16_to_cpu(ec_psy->data.current_now) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
++		val->intval = le16_to_cpu(ec_psy->data.design_capacity) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_CHARGE_FULL:
++		val->intval = le16_to_cpu(ec_psy->data.last_full_capacity) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_CHARGE_NOW:
++		val->intval = le16_to_cpu(ec_psy->data.capacity_now) * 1000;
++		break;
++
++	case POWER_SUPPLY_PROP_CAPACITY:
++		full_capacity = le16_to_cpu(ec_psy->data.last_full_capacity);
++		if (!full_capacity)
++			return -ENODATA;
++		val->intval = le16_to_cpu(ec_psy->data.capacity_now) * 100 /
++			      full_capacity;
++		break;
++
++	case POWER_SUPPLY_PROP_SCOPE:
++		val->intval = POWER_SUPPLY_SCOPE_SYSTEM;
++		break;
++
++	case POWER_SUPPLY_PROP_MODEL_NAME:
++		val->strval = "HB30C4J7ECW-21";
++		break;
++
++	case POWER_SUPPLY_PROP_MANUFACTURER:
++		if (str_index >= 0 &&
++		    str_index < ARRAY_SIZE(planck_ec_psy_bat_oem)) {
++			val->strval = planck_ec_psy_bat_oem[str_index];
++		} else {
++			dev_err(ec_psy->dev, "Battery OEM unknown: %d\n", str_index);
++			val->strval = "Unknown";
++		}
++		break;
++
++	case POWER_SUPPLY_PROP_SERIAL_NUMBER:
++		val->strval = ec_psy->serial_number;
++		break;
++
++	default:
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static enum power_supply_property planck_ec_psy_bat_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_CYCLE_COUNT,
++	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_CURRENT_NOW,
++	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
++	POWER_SUPPLY_PROP_CHARGE_FULL,
++	POWER_SUPPLY_PROP_CHARGE_NOW,
++	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_SCOPE,
++	POWER_SUPPLY_PROP_MODEL_NAME,
++	POWER_SUPPLY_PROP_MANUFACTURER,
++	POWER_SUPPLY_PROP_SERIAL_NUMBER,
++};
++
++static const struct power_supply_desc planck_ec_psy_bat_desc = {
++	.name = "planck-ec-battery",
++	.type = POWER_SUPPLY_TYPE_BATTERY,
++	.get_property = planck_battery_get_property,
++	.properties	= planck_ec_psy_bat_props,
++	.num_properties	= ARRAY_SIZE(planck_ec_psy_bat_props),
++};
++
++/* Adapter */
++
++static int planck_adapter_get_property(struct power_supply *psy,
++				       enum power_supply_property psp,
++				       union power_supply_propval *val)
++{
++	struct planck_ec_psy *ec_psy = power_supply_get_drvdata(psy);
++	int ret;
++
++	ret = planck_ec_psy_info_update(ec_psy);
++	if (ret)
++		return ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		val->intval = !!(ec_psy->online & PLANCK_EC_PSY_ADP_ONLINE);
++		break;
++
++	case POWER_SUPPLY_PROP_USB_TYPE:
++		val->intval = POWER_SUPPLY_USB_TYPE_C;
++		break;
++
++	default:
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static enum power_supply_property planck_ec_psy_adp_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_USB_TYPE,
++};
++
++static const struct power_supply_desc planck_ec_psy_adp_desc = {
++	.name = "planck-ec-adapter",
++	.type = POWER_SUPPLY_TYPE_USB,
++	.usb_types = BIT(POWER_SUPPLY_USB_TYPE_C),
++	.get_property = planck_adapter_get_property,
++	.properties	= planck_ec_psy_adp_props,
++	.num_properties	= ARRAY_SIZE(planck_ec_psy_adp_props),
++};
++
++static int planck_ec_psy_notify(struct notifier_block *nb,
++				unsigned long action, void *data)
++{
++	struct planck_ec_psy *ec_psy = container_of(nb, struct planck_ec_psy, nb);
++
++	switch (action) {
++	case PLANCK_EC_PSY_EVENT_22:
++	case PLANCK_EC_PSY_EVENT_23:
++		power_supply_changed(ec_psy->adp_psy);
++		power_supply_changed(ec_psy->bat_psy);
++		break;
++
++	case PLANCK_EC_PSY_EVENT_31:
++		planck_ec_psy_info_update(ec_psy);
++		fallthrough;
++	case PLANCK_EC_PSY_EVENT_30:
++	case PLANCK_EC_PSY_EVENT_32:
++		power_supply_changed(ec_psy->bat_psy);
++		break;
++
++	default:
++		return NOTIFY_OK;
++	}
++
++	return NOTIFY_OK;
++}
++
++static int planck_battery_probe(struct auxiliary_device *adev,
++				const struct auxiliary_device_id *id)
++{
++	struct planck_ec *ec = adev->dev.platform_data;
++	struct power_supply_config adp_cfg = {};
++	struct power_supply_config bat_cfg = {};
++	struct device *dev = &adev->dev;
++	struct planck_ec_psy *ec_psy;
++	int ret;
++
++	ec_psy = devm_kzalloc(dev, sizeof(*ec_psy), GFP_KERNEL);
++	if (!ec_psy)
++		return -ENOMEM;
++
++	ec_psy->ec = ec;
++	ec_psy->dev = dev;
++	ec_psy->fwnode = adev->dev.parent->fwnode;
++	ec_psy->nb.notifier_call = planck_ec_psy_notify;
++
++	auxiliary_set_drvdata(adev, ec_psy);
++
++	bat_cfg.drv_data = ec_psy;
++	bat_cfg.fwnode = ec_psy->fwnode;
++	bat_cfg.no_wakeup_source = true;
++	ec_psy->bat_psy = devm_power_supply_register(dev,
++						     &planck_ec_psy_bat_desc,
++						     &bat_cfg);
++	if (IS_ERR(ec_psy->bat_psy))
++		return dev_err_probe(ec_psy->dev, PTR_ERR(ec_psy->bat_psy),
++				     "failed to register battery supply\n");
++
++	adp_cfg.drv_data = ec_psy;
++	adp_cfg.fwnode = ec_psy->fwnode;
++	adp_cfg.supplied_to = (char **)&planck_ec_psy_bat_desc.name;
++	adp_cfg.num_supplicants = 1;
++	adp_cfg.no_wakeup_source = true;
++	ec_psy->adp_psy = devm_power_supply_register(dev,
++						     &planck_ec_psy_adp_desc,
++						     &adp_cfg);
++	if (IS_ERR(ec_psy->adp_psy))
++		return dev_err_probe(dev, PTR_ERR(ec_psy->adp_psy),
++				     "failed to register AC adapter supply\n");
++
++	planck_ec_psy_info_update(ec_psy);
++
++	ret = planck_ec_register_notify(ec_psy->ec, &ec_psy->nb);
++	if (ret < 0)
++		return dev_err_probe(dev, ret,
++				     "failed to register notifier\n");
++
++	return 0;
++}
++
++static void planck_ec_psy_remove(struct auxiliary_device *adev)
++{
++	struct planck_ec_psy *ec_psy = auxiliary_get_drvdata(adev);
++
++	planck_ec_unregister_notify(ec_psy->ec, &ec_psy->nb);
++}
++
++static const struct auxiliary_device_id planck_ec_psy_id[] = {
++	{ .name = PLANCK_MOD_NAME "." PLANCK_DEV_PSY, },
++	{}
++};
++MODULE_DEVICE_TABLE(auxiliary, planck_ec_psy_id);
++
++static struct auxiliary_driver planck_ec_psy_driver = {
++	.name = PLANCK_DEV_PSY,
++	.id_table = planck_ec_psy_id,
++	.probe = planck_battery_probe,
++	.remove = planck_ec_psy_remove,
++};
++
++module_auxiliary_driver(planck_ec_psy_driver);
++
++MODULE_DESCRIPTION("HUAWEI MateBook E (2019) psy");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/usb/typec/ucsi/ucsi_huawei_planck.c b/drivers/usb/typec/ucsi/ucsi_huawei_planck.c
+new file mode 100644
+index 000000000..5f8da2c0d
+--- /dev/null
++++ b/drivers/usb/typec/ucsi/ucsi_huawei_planck.c
+@@ -0,0 +1,353 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (C) 2024-2025
++ *
++ * NewWheat <newwheatzjz@outlook.com>
++ */
++#include <linux/auxiliary_bus.h>
++#include <linux/module.h>
++#include <linux/notifier.h>
++#include <linux/of.h>
++#include <linux/platform_data/huawei-planck-ec.h>
++#include <linux/property.h>
++#include <linux/string.h>
++#include <linux/usb/typec_dp.h>
++
++#include <drm/bridge/aux-bridge.h>
++
++#include "ucsi.h"
++
++#define PLANCK_EC_UCSI_READ_DATA_CMD		0x0
++#define PLANCK_EC_UCSI_READ_HPD_CMD		0x40
++
++#define PLANCK_EC_UCSI_EVENT_UCSI		0x10
++#define PLANCK_EC_UCSI_EVENT_HPD		0x40
++
++struct planck_ec_ucsi_in_data {
++	u16 version;
++	u8 null1[2];
++	u8 cci[4];
++	u8 null2[8];
++	u8 msg[16];
++} __packed;
++
++struct planck_ec_ucsi_out_data {
++	u8 null1[9];
++	u8 control[8];
++	u8 null2[16];
++	u8 msg[16];
++} __packed;
++
++struct planck_ec_ucsi {
++	struct planck_ec *ec;
++	struct auxiliary_device *bridge;
++	struct notifier_block nb;
++	struct ucsi *ucsi;
++	struct planck_ec_ucsi_in_data ucsi_in;
++};
++
++/* UCSI */
++
++static int planck_ec_ucsi_update(struct planck_ec_ucsi *ec_ucsi)
++{
++	int ret;
++
++	ret = planck_ec_transfer(ec_ucsi->ec, PLANCK_EC_UCSI_READ_DATA_CMD,
++				 (u8 *)&ec_ucsi->ucsi_in,
++				 sizeof(ec_ucsi->ucsi_in),
++				 PLANCK_EC_READ_UCSI);
++
++	return ret < 0 ? ret : 0;
++}
++
++static int planck_ec_ucsi_read_version(struct ucsi *ucsi, u16 *version)
++{
++	struct planck_ec_ucsi *ec_ucsi = ucsi_get_drvdata(ucsi);
++	int ret;
++
++	ret = planck_ec_ucsi_update(ec_ucsi);
++	if (ret < 0)
++		return ret;
++
++	memcpy(version, &ec_ucsi->ucsi_in.version, sizeof(*version));
++
++	return 0;
++}
++
++static int planck_ec_ucsi_poll_cci(struct ucsi *ucsi, u32 *cci)
++{
++	struct planck_ec_ucsi *ec_ucsi = ucsi_get_drvdata(ucsi);
++	int ret;
++
++	ret = planck_ec_ucsi_update(ec_ucsi);
++	if (ret < 0)
++		return ret;
++
++	memcpy(cci, ec_ucsi->ucsi_in.cci, sizeof(*cci));
++
++	return 0;
++}
++
++static int planck_ec_ucsi_read_cci(struct ucsi *ucsi, u32 *cci)
++{
++	struct planck_ec_ucsi *ec_ucsi = ucsi_get_drvdata(ucsi);
++
++	memcpy(cci, ec_ucsi->ucsi_in.cci, sizeof(*cci));
++
++	return 0;
++}
++
++static int planck_ec_ucsi_read_message_in(struct ucsi *ucsi, void *val,
++					  size_t val_len)
++{
++	struct planck_ec_ucsi *ec_ucsi = ucsi_get_drvdata(ucsi);
++
++	memcpy(val, ec_ucsi->ucsi_in.msg,
++	       min(val_len, sizeof(ec_ucsi->ucsi_in.msg)));
++
++	return 0;
++}
++
++static int planck_ec_ucsi_async_control(struct ucsi *ucsi, u64 command)
++{
++	struct planck_ec_ucsi *ec_ucsi = ucsi_get_drvdata(ucsi);
++	struct planck_ec_ucsi_out_data data = {};
++
++	memcpy(&data.control, &command, sizeof(command));
++
++	return planck_ec_transfer(ec_ucsi->ec, 0, (u8 *)&data,
++				  sizeof(data), PLANCK_EC_WRITE_UCSI);
++}
++
++static int planck_ec_ucsi_sync_control(struct ucsi *ucsi, u64 command, u32 *cci,
++				       void *data, size_t data_len)
++{
++	int ret;
++
++	if (UCSI_COMMAND(command) == UCSI_GET_ALTERNATE_MODES &&
++	    UCSI_GET_ALTMODE_GET_CONNECTOR_NUMBER(command) == 1 &&
++	    UCSI_ALTMODE_RECIPIENT(command) == UCSI_RECIPIENT_CON &&
++	    UCSI_ALTMODE_OFFSET(command) == 0) {
++		static const struct ucsi_altmode alt = {
++			.svid = USB_TYPEC_DP_SID,
++			.mid = USB_TYPEC_DP_MODE,
++		};
++
++		memset(data, 0, data_len);
++		memcpy(data, &alt, min(sizeof(alt), data_len));
++		*cci = UCSI_CCI_COMMAND_COMPLETE | UCSI_SET_CCI_LENGTH(sizeof(alt));
++		return 0;
++	}
++
++	ret = ucsi_sync_control_common(ucsi, command, cci, data, data_len);
++	if (ret < 0)
++		return ret;
++
++	if (UCSI_COMMAND(command) == UCSI_GET_CURRENT_CAM && data)
++		((u8 *)data)[0]--;
++
++	return 0;
++}
++
++static bool planck_ec_ucsi_update_altmodes(struct ucsi *ucsi, u8 recipient,
++					   struct ucsi_altmode *orig,
++					   struct ucsi_altmode *updated)
++{
++	int i;
++
++	if (orig[0].svid == 0 || recipient != UCSI_RECIPIENT_SOP)
++		return false;
++
++	/* EC is nice and repeats altmodes again and again. Ignore copies. */
++	for (i = 1; i < UCSI_MAX_ALTMODES; i++) {
++		if (orig[i].svid == orig[0].svid) {
++			dev_dbg(ucsi->dev, "Found duplicate altmodes, starting from %d\n", i);
++			memset(&orig[i], 0, (UCSI_MAX_ALTMODES - i) * sizeof(*orig));
++			break;
++		}
++	}
++
++	return false;
++}
++
++static void planck_ec_ucsi_update_connector(struct ucsi_connector *con)
++{
++	if (con->num == 1)
++		con->typec_cap.orientation_aware = true;
++}
++
++static const struct ucsi_operations planck_ec_ucsi_ops = {
++	.read_version = planck_ec_ucsi_read_version,
++	.poll_cci = planck_ec_ucsi_poll_cci,
++	.read_cci = planck_ec_ucsi_read_cci,
++	.read_message_in = planck_ec_ucsi_read_message_in,
++	.async_control = planck_ec_ucsi_async_control,
++	.sync_control = planck_ec_ucsi_sync_control,
++	.update_altmodes = planck_ec_ucsi_update_altmodes,
++	.update_connector = planck_ec_ucsi_update_connector,
++};
++
++/* DP Altmode */
++
++struct planck_ec_ucsi_port_data {
++	u8 ccst;
++	u8 muxc;
++	u8 dppn;
++	u8 d7t3;
++	u8 d7t4;
++	u8 d7t5;
++	u8 d7t6;
++	u8 hsfl;
++} __packed;
++
++static int planck_ec_ucsi_read_port_status(struct planck_ec_ucsi *ec_ucsi)
++{
++	struct planck_ec_ucsi_port_data data;
++	int ret;
++
++	ret = planck_ec_transfer(ec_ucsi->ec, PLANCK_EC_UCSI_READ_HPD_CMD,
++				 (u8 *)&data, sizeof(data),
++				 PLANCK_EC_READ_COMMON);
++
++	if (ret < 0)
++		return ret;
++
++	dev_dbg(ec_ucsi->ucsi->dev, "muxc: %d, ccst: %d, dppn: %d, hsfl: %d\n",
++		data.muxc, data.ccst, data.dppn, data.hsfl);
++
++	if (ec_ucsi->ucsi->connector && ec_ucsi->ucsi->connector[0].port)
++		typec_set_orientation(ec_ucsi->ucsi->connector[0].port,
++				      data.ccst == 1 ?
++				      TYPEC_ORIENTATION_REVERSE :
++				      TYPEC_ORIENTATION_NORMAL);
++
++	if (ec_ucsi->bridge)
++		drm_aux_hpd_bridge_notify(&ec_ucsi->bridge->dev,
++					  data.d7t3 != 0 ?
++					  connector_status_connected :
++					  connector_status_disconnected);
++
++	return 0;
++}
++
++static int planck_ec_ucsi_notify(struct notifier_block *nb,
++				 unsigned long action, void *data)
++{
++	struct planck_ec_ucsi *ec_ucsi = container_of(nb, struct planck_ec_ucsi, nb);
++	u32 cci;
++	int ret;
++
++	switch (action) {
++	case PLANCK_EC_UCSI_EVENT_UCSI:
++		ret = planck_ec_ucsi_poll_cci(ec_ucsi->ucsi, &cci);
++		if (ret < 0)
++			return NOTIFY_DONE;
++
++		ucsi_notify_common(ec_ucsi->ucsi, cci);
++		break;
++
++	case PLANCK_EC_UCSI_EVENT_HPD:
++		ret = planck_ec_ucsi_read_port_status(ec_ucsi);
++		if (ret < 0)
++			return NOTIFY_DONE;
++		ucsi_connector_change(ec_ucsi->ucsi, 1);
++		break;
++
++	default:
++		return NOTIFY_DONE;
++	}
++
++	return NOTIFY_OK;
++}
++
++static int planck_ec_ucsi_probe(struct auxiliary_device *adev,
++				const struct auxiliary_device_id *id)
++{
++	struct planck_ec *ec = adev->dev.platform_data;
++	struct planck_ec_ucsi *ec_ucsi;
++	struct fwnode_handle *fwnode;
++	int ret;
++
++	ec_ucsi = devm_kzalloc(&adev->dev, sizeof(*ec_ucsi), GFP_KERNEL);
++	if (!ec_ucsi)
++		return -ENOMEM;
++
++	ec_ucsi->ec = ec;
++	ec_ucsi->nb.notifier_call = planck_ec_ucsi_notify;
++
++	fwnode = device_get_named_child_node(&adev->dev, "connector");
++	if (!fwnode)
++		return -ENODEV;
++
++	ec_ucsi->bridge = devm_drm_dp_hpd_bridge_alloc(&adev->dev,
++						       to_of_node(fwnode));
++	fwnode_handle_put(fwnode);
++	if (IS_ERR(ec_ucsi->bridge))
++		return PTR_ERR(ec_ucsi->bridge);
++
++	ec_ucsi->ucsi = ucsi_create(&adev->dev, &planck_ec_ucsi_ops);
++	if (IS_ERR(ec_ucsi->ucsi))
++		return PTR_ERR(ec_ucsi->ucsi);
++
++	ucsi_set_drvdata(ec_ucsi->ucsi, ec_ucsi);
++
++	auxiliary_set_drvdata(adev, ec_ucsi);
++
++	ret = planck_ec_register_notify(ec, &ec_ucsi->nb);
++	if (ret < 0) {
++		dev_err_probe(&adev->dev, ret, "Failed to register notify block\n");
++		goto err_destroy;
++	}
++
++	ret = ucsi_register(ec_ucsi->ucsi);
++	if (ret < 0) {
++		dev_err_probe(&adev->dev, ret, "Failed to register UCSI\n");
++		goto err_unregister;
++	}
++
++	ret = devm_drm_dp_hpd_bridge_add(&adev->dev, ec_ucsi->bridge);
++	if (ret < 0) {
++		dev_err_probe(&adev->dev, ret, "failed to add DRM aux bridge\n");
++		goto err_ucsi_unregister;
++	}
++
++	return 0;
++
++err_ucsi_unregister:
++	ucsi_unregister(ec_ucsi->ucsi);
++
++err_unregister:
++	planck_ec_unregister_notify(ec_ucsi->ec, &ec_ucsi->nb);
++
++err_destroy:
++	ucsi_destroy(ec_ucsi->ucsi);
++
++	return ret;
++}
++
++static void planck_ec_ucsi_remove(struct auxiliary_device *adev)
++{
++	struct planck_ec_ucsi *ec_ucsi = auxiliary_get_drvdata(adev);
++
++	ucsi_unregister(ec_ucsi->ucsi);
++	planck_ec_unregister_notify(ec_ucsi->ec, &ec_ucsi->nb);
++	ucsi_destroy(ec_ucsi->ucsi);
++}
++
++static const struct auxiliary_device_id planck_ec_ucsi_id[] = {
++	{ .name = PLANCK_MOD_NAME "." PLANCK_DEV_UCSI, },
++	{}
++};
++MODULE_DEVICE_TABLE(auxiliary, planck_ec_ucsi_id);
++
++static struct auxiliary_driver planck_ec_ucsi_driver = {
++	.name = PLANCK_DEV_UCSI,
++	.id_table = planck_ec_ucsi_id,
++	.probe = planck_ec_ucsi_probe,
++	.remove = planck_ec_ucsi_remove,
++};
++
++module_auxiliary_driver(planck_ec_ucsi_driver);
++
++MODULE_DESCRIPTION("HUAWEI MateBook E (2019) UCSI");
++MODULE_LICENSE("GPL");
+diff --git a/include/linux/platform_data/huawei-planck-ec.h b/include/linux/platform_data/huawei-planck-ec.h
+new file mode 100644
+index 000000000..49b85a5cd
+--- /dev/null
++++ b/include/linux/platform_data/huawei-planck-ec.h
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _HUAWEI_PLANCK_EC_H
++#define _HUAWEI_PLANCK_EC_H
++
++struct planck_ec;
++struct notifier_block;
++
++#define PLANCK_MOD_NAME			"huawei_planck_ec"
++#define PLANCK_DEV_PSY			"psy"
++#define PLANCK_DEV_UCSI			"ucsi"
++
++enum planck_ec_transfer_operation {
++	PLANCK_EC_READ_EVENT,
++	PLANCK_EC_READ_COMMON,
++	PLANCK_EC_READ_UCSI,
++	PLANCK_EC_WRITE_BACKLIGHT,
++	PLANCK_EC_WRITE_UCSI
++};
++
++int planck_ec_transfer(struct planck_ec *ec, u8 cmd,
++		       u8 *data, u8 data_len,
++		       enum planck_ec_transfer_operation op);
++
++int planck_ec_register_notify(struct planck_ec *ec, struct notifier_block *nb);
++void planck_ec_unregister_notify(struct planck_ec *ec, struct notifier_block *nb);
++
++#endif /* _HUAWEI_PLANCK_EC_H */
+diff --git a/scripts/bluetooth.service.d/10-planck.conf b/scripts/bluetooth.service.d/10-planck.conf
+new file mode 100644
+index 000000000..f89973782
+--- /dev/null
++++ b/scripts/bluetooth.service.d/10-planck.conf
+@@ -0,0 +1,5 @@
++[Unit]
++After=dev-ttyHS1.device
++
++[Service]
++ExecStartPre=/usr/bin/sleep 3
+diff --git a/scripts/deploy-planck-fedora.sh b/scripts/deploy-planck-fedora.sh
+new file mode 100755
+index 000000000..cb9aafa7e
+--- /dev/null
++++ b/scripts/deploy-planck-fedora.sh
+@@ -0,0 +1,197 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0-only
++
++set -euo pipefail
++
++readonly EXPECTED_DEVICE="/dev/sda"
++readonly EXPECTED_MODEL="SSD 256GB"
++readonly IMAGE_SHA256="090d3cb07b266535ff81603d12cd143626caedc51be46977fef5f9161d5117b3"
++readonly KERNEL_RELEASE="6.18.2-sdm845-ga49cccfa7c9c-dirty"
++
++die()
++{
++	printf 'error: %s\n' "$*" >&2
++	exit 1
++}
++
++if (( EUID != 0 )); then
++	die "run this script with sudo"
++fi
++
++if (( $# != 2 )); then
++	die "usage: sudo $0 {--yes-i-really-want-to-erase|--resume|--repair-boot} $EXPECTED_DEVICE"
++fi
++
++mode=$1
++device=$2
++case "$mode" in
++--yes-i-really-want-to-erase | --resume | --repair-boot)
++	;;
++*)
++	die "unknown mode: $mode"
++	;;
++esac
++
++[[ $device == "$EXPECTED_DEVICE" ]] || die "only $EXPECTED_DEVICE was confirmed"
++[[ -b $device ]] || die "$device is not a block device"
++
++model=$(lsblk -ndo MODEL "$device" | xargs)
++transport=$(lsblk -ndo TRAN "$device" | xargs)
++[[ $model == "$EXPECTED_MODEL" ]] || die "unexpected model: $model"
++[[ $transport == "usb" ]] || die "unexpected transport: $transport"
++
++script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
++linux_dir=$(realpath "$script_dir/..")
++workspace=$(realpath "$linux_dir/..")
++
++image="/tmp/opencode/Fedora-Cloud-Base-AmazonEC2-44-1.7.aarch64.raw.xz"
++staging="/tmp/opencode/planck-staging"
++firmware="$workspace/FileRepository"
++
++[[ -f $image ]] || die "Fedora image not found: $image"
++[[ -d $staging/lib/modules/$KERNEL_RELEASE ]] || die "kernel staging tree is missing"
++[[ -d $firmware ]] || die "firmware repository not found: $firmware"
++
++subsys="$firmware/qcsubsys850.inf_arm64_17e915ecb312d6ca"
++qcdx="$firmware/qcdx850.inf_arm64_11b5ce4fa993d2ca"
++ipa="$firmware/qcipa850.inf_arm64_559e3ef75d93a85f"
++bt="$firmware/qcbtfmuart850.inf_arm64_d3fbdbe41e09eebd"
++gpu="/tmp/opencode/a630_sqe.fw"
++gmu="/tmp/opencode/a630_gmu.bin"
++regdb="/tmp/opencode/regulatory.db"
++regdb_sig="/tmp/opencode/regulatory.db.p7s"
++
++required_firmware=(
++	"$subsys/qcadsp850.mbn"
++	"$subsys/qccdsp850.mbn"
++	"$qcdx/qcdxkmsuc850.mbn"
++	"$ipa/ipa_fws.elf"
++	"$subsys/qcdsp1v2850.mbn"
++	"$subsys/qcdsp2850.mbn"
++	"$subsys/qcslpi850.mbn"
++	"$qcdx/qcvss850.mbn"
++	"$subsys/wlanmdsp.mbn"
++	"$bt/crbtfw21.tlv"
++	"$bt/crnv21.bin"
++	"$gpu"
++	"$gmu"
++	"$regdb"
++	"$regdb_sig"
++)
++
++for file in "${required_firmware[@]}"; do
++	[[ -s $file ]] || die "required firmware is missing: $file"
++done
++
++root_part="${device}2"
++esp_part="${device}1"
++
++for source in "$device" "$esp_part" "$root_part"; do
++	while read -r target; do
++		[[ -n $target ]] && umount "$target"
++	done < <(findmnt -rn -S "$source" -o TARGET)
++done
++
++if [[ $mode == "--yes-i-really-want-to-erase" ]]; then
++	printf '%s  %s\n' "$IMAGE_SHA256" "$image" | sha256sum -c -
++	printf 'ERASING %s (%s) and writing Fedora 44 aarch64...\n' "$device" "$model"
++	xz -dc "$image" | dd of="$device" bs=16M iflag=fullblock conv=fsync status=progress
++	partprobe "$device"
++	udevadm settle
++fi
++
++[[ -b $root_part && -b $esp_part ]] || die "Fedora partitions did not appear"
++[[ $(blkid -s TYPE -o value "$root_part") == "btrfs" ]] || die "root partition is not Btrfs"
++[[ $(blkid -s TYPE -o value "$esp_part") == "vfat" ]] || die "ESP is not VFAT"
++
++mount_dir=$(mktemp -d /tmp/planck-fedora.XXXXXX)
++esp_dir=$(mktemp -d /tmp/planck-esp.XXXXXX)
++
++cleanup()
++{
++	mountpoint -q "$esp_dir" && umount "$esp_dir"
++	mountpoint -q "$mount_dir" && umount "$mount_dir"
++	rmdir "$esp_dir" "$mount_dir"
++}
++trap cleanup EXIT
++
++mount -o subvolid=5 "$root_part" "$mount_dir"
++mount "$esp_part" "$esp_dir"
++
++root="$mount_dir/root"
++boot="$mount_dir/boot"
++[[ -d $root/usr/lib/modules && -d $boot/loader ]] || die "unexpected Fedora filesystem layout"
++
++cp -a "$staging/lib/modules/$KERNEL_RELEASE" "$root/usr/lib/modules/"
++install -m 0644 "$staging/boot/Image-$KERNEL_RELEASE" "$boot/vmlinuz-$KERNEL_RELEASE"
++install -m 0644 "$staging/boot/config-$KERNEL_RELEASE" "$boot/config-$KERNEL_RELEASE"
++install -m 0644 "$staging/boot/System.map-$KERNEL_RELEASE" "$boot/System.map-$KERNEL_RELEASE"
++install -Dm0644 "$staging/boot/sdm850-huawei-matebook-e-2019.dtb" \
++	"$boot/dtb-$KERNEL_RELEASE/qcom/sdm850-huawei-matebook-e-2019.dtb"
++
++initramfs=("$boot"/initramfs-*.aarch64.img)
++(( ${#initramfs[@]} == 1 )) || die "expected one Fedora initramfs"
++cp -a "${initramfs[0]}" "$boot/initramfs-$KERNEL_RELEASE.img"
++
++al09="$root/usr/lib/firmware/qcom/sdm850/HUAWEI/AL09"
++install -d "$al09"
++install -m 0644 \
++	"$subsys/qcadsp850.mbn" \
++	"$subsys/qccdsp850.mbn" \
++	"$qcdx/qcdxkmsuc850.mbn" \
++	"$ipa/ipa_fws.elf" \
++	"$subsys/qcdsp1v2850.mbn" \
++	"$subsys/qcdsp2850.mbn" \
++	"$subsys/qcslpi850.mbn" \
++	"$qcdx/qcvss850.mbn" \
++	"$al09/"
++
++install -Dm0644 "$subsys/wlanmdsp.mbn" \
++	"$root/usr/lib/firmware/ath10k/WCN3990/hw1.0/wlanmdsp.mbn"
++install -Dm0644 "$bt/crbtfw21.tlv" "$root/usr/lib/firmware/qca/crbtfw21.tlv"
++install -Dm0644 "$bt/crnv21.bin" "$root/usr/lib/firmware/qca/crnv21.bin"
++install -Dm0644 "$gpu" "$root/usr/lib/firmware/qcom/a630_sqe.fw"
++install -Dm0644 "$gmu" "$root/usr/lib/firmware/qcom/a630_gmu.bin"
++install -Dm0644 "$regdb" "$root/usr/lib/firmware/regulatory.db"
++install -Dm0644 "$regdb_sig" "$root/usr/lib/firmware/regulatory.db.p7s"
++
++root_uuid=$(blkid -s UUID -o value "$root_part")
++bls_id="planck-$KERNEL_RELEASE"
++kernel_options="root=UUID=$root_uuid rw rootflags=subvol=root"
++kernel_options+=" console=tty0 console=ttyMSM0,115200n8 cloud-init=disabled"
++cat > "$boot/loader/entries/$bls_id.conf" <<EOF
++title Fedora 44 - Huawei MateBook E 2019 test kernel
++version $KERNEL_RELEASE
++linux /boot/vmlinuz-$KERNEL_RELEASE
++initrd /boot/initramfs-$KERNEL_RELEASE.img
++devicetree /boot/dtb-$KERNEL_RELEASE/qcom/sdm850-huawei-matebook-e-2019.dtb
++options $kernel_options
++grub_users \$grub_users
++grub_arg --unrestricted
++grub_class fedora
++EOF
++
++touch "$root/etc/cloud/cloud-init.disabled"
++install -d "$root/etc/modules-load.d"
++cat > "$root/etc/modules-load.d/planck.conf" <<'EOF'
++reset_qcom_pdc
++qcom_pd_mapper
++qcom_glink_smem
++qrtr_smd
++ath10k_snoc
++huawei_planck_ec
++huawei_planck_battery
++ucsi_huawei_planck
++EOF
++grub2-editenv "$boot/grub2/grubenv" create
++grub2-editenv "$boot/grub2/grubenv" set "saved_entry=$bls_id" menu_auto_hide=0 menu_show_once=1
++grub2-editenv "$boot/grub2/grubenv" list > /dev/null
++
++if [[ $mode != "--repair-boot" ]]; then
++	printf '\nSet a temporary root password for console login.\n'
++	systemd-firstboot --root="$root" --force --prompt-root-password
++fi
++
++sync
++printf '\nDeployment complete. Disable Secure Boot before the first test boot.\n'
++printf 'Boot entry: %s\n' "$bls_id"
+diff --git a/scripts/deploy-planck-workstation.sh b/scripts/deploy-planck-workstation.sh
+new file mode 100755
+index 000000000..c918666b1
+--- /dev/null
++++ b/scripts/deploy-planck-workstation.sh
+@@ -0,0 +1,182 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0-only
++
++set -euo pipefail
++
++readonly EXPECTED_DEVICE="/dev/sda"
++readonly EXPECTED_MODEL="SSD 256GB"
++readonly EXPECTED_ROOT_UUID="46789add-5e36-44ef-af5a-b8805d987cbf"
++readonly ISO_SHA256="162ba3c552a2d241c7c63ec26777af0255ee1b5a135adc0be986ceed999933ef"
++readonly KERNEL_RELEASE="6.18.2-sdm845-ga49cccfa7c9c-dirty"
++
++die()
++{
++	printf 'error: %s\n' "$*" >&2
++	exit 1
++}
++
++cleanup()
++{
++	if [[ -n ${live_loop:-} ]]; then
++		mountpoint -q "$live_dir" && umount "$live_dir"
++		losetup -d "$live_loop" 2>/dev/null || true
++	fi
++
++	if [[ -n ${iso_loop:-} ]]; then
++		mountpoint -q "$iso_dir" && umount "$iso_dir"
++		losetup -d "$iso_loop" 2>/dev/null || true
++	fi
++
++	mountpoint -q "$esp_dir" && umount "$esp_dir"
++	mountpoint -q "$mount_dir" && umount "$mount_dir"
++	rmdir "$live_dir" "$iso_dir" "$esp_dir" "$mount_dir" 2>/dev/null || true
++}
++
++if (( EUID != 0 )); then
++	die "run this script with sudo"
++fi
++
++if (( $# != 2 )) || [[ $1 != "--install-workstation" ]]; then
++	die "usage: sudo $0 --install-workstation $EXPECTED_DEVICE"
++fi
++
++device=$2
++[[ $device == "$EXPECTED_DEVICE" ]] || die "only $EXPECTED_DEVICE was confirmed"
++[[ -b $device ]] || die "$device is not a block device"
++
++model=$(lsblk -ndo MODEL "$device" | xargs)
++transport=$(lsblk -ndo TRAN "$device" | xargs)
++[[ $model == "$EXPECTED_MODEL" ]] || die "unexpected model: $model"
++[[ $transport == "usb" ]] || die "unexpected transport: $transport"
++
++script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
++linux_dir=$(realpath "$script_dir/..")
++workspace=$(realpath "$linux_dir/..")
++
++iso="$workspace/Fedora-Workstation-Live-44-1.7.aarch64.iso"
++staging="/tmp/opencode/planck-staging"
++root_part="${device}2"
++esp_part="${device}1"
++
++[[ -f $iso ]] || die "Workstation ISO not found: $iso"
++[[ -d $staging/lib/modules/$KERNEL_RELEASE ]] || die "kernel staging tree is missing"
++[[ -x $script_dir/planck-start-modem.sh ]] || die "MPSS startup helper is missing"
++printf '%s  %s\n' "$ISO_SHA256" "$iso" | sha256sum -c -
++
++[[ $(blkid -s UUID -o value "$root_part") == "$EXPECTED_ROOT_UUID" ]] || \
++	die "unexpected Fedora root UUID"
++[[ $(blkid -s TYPE -o value "$root_part") == "btrfs" ]] || die "root is not Btrfs"
++[[ $(blkid -s TYPE -o value "$esp_part") == "vfat" ]] || die "ESP is not VFAT"
++
++for source in "$device" "$esp_part" "$root_part"; do
++	while read -r target; do
++		[[ -n $target ]] && umount "$target"
++	done < <(findmnt -rn -S "$source" -o TARGET)
++done
++
++printf ',+\n' | sfdisk -N 2 "$device"
++partprobe "$device"
++udevadm settle
++
++mount_dir=$(mktemp -d /tmp/planck-workstation.XXXXXX)
++esp_dir=$(mktemp -d /tmp/planck-workstation-esp.XXXXXX)
++live_dir=$(mktemp -d /tmp/planck-workstation-live.XXXXXX)
++iso_dir=$(mktemp -d /tmp/planck-workstation-iso.XXXXXX)
++trap cleanup EXIT
++
++mount -o subvolid=5 "$root_part" "$mount_dir"
++btrfs filesystem resize max "$mount_dir"
++mount "$esp_part" "$esp_dir"
++
++if [[ -e $mount_dir/root-workstation ]]; then
++	die "root-workstation already exists"
++fi
++
++btrfs subvolume create "$mount_dir/root-workstation"
++
++iso_loop=$(losetup --find --show --read-only "$iso")
++mount -o ro "$iso_loop" "$iso_dir"
++live_loop=$(losetup --find --show --read-only "$iso_dir/LiveOS/squashfs.img")
++mount -o ro "$live_loop" "$live_dir"
++
++rsync -aHAX --numeric-ids --info=progress2 \
++	--exclude=/boot/efi/ --exclude=/run/ --exclude=/tmp/ \
++	"$live_dir/" "$mount_dir/root-workstation/"
++
++root="$mount_dir/root-workstation"
++boot="$mount_dir/boot"
++
++for file in board-2.bin firmware-5.bin; do
++	firmware_path="$mount_dir/root/usr/lib/firmware/ath10k/WCN3990/hw1.0/$file"
++	[[ -s $firmware_path || -s $firmware_path.xz || -s $firmware_path.zst ]] || \
++		die "WCN3990 firmware is missing: $file"
++done
++
++install -d "$root/boot" "$root/home" "$root/var" "$root/var/lib/rmtfs" \
++	"$root/etc/modules-load.d"
++[[ -x $root/usr/bin/rmtfs ]] || die "Workstation rootfs does not provide rmtfs"
++cat > "$root/etc/fstab" <<EOF
++UUID=$EXPECTED_ROOT_UUID / btrfs compress=zstd:1,defaults,subvol=root-workstation 0 1
++UUID=$EXPECTED_ROOT_UUID /boot btrfs compress=zstd:1,subvol=boot 0 0
++UUID=$(blkid -s UUID -o value "$esp_part") /boot/efi vfat defaults,umask=0077 0 0
++EOF
++
++cat > "$root/etc/modules-load.d/planck.conf" <<'EOF'
++reset_qcom_pdc
++qcom_pd_mapper
++qcom_glink_smem
++qrtr_smd
++ath10k_snoc
++huawei_planck_ec
++huawei_planck_battery
++ucsi_huawei_planck
++EOF
++
++install -d "$root/etc/systemd/logind.conf.d"
++cat > "$root/etc/systemd/logind.conf.d/planck.conf" <<'EOF'
++[Login]
++HandleLidSwitch=ignore
++HandleLidSwitchExternalPower=ignore
++HandleLidSwitchDocked=ignore
++EOF
++
++install -m 0755 "$script_dir/planck-start-modem.sh" \
++	"$root/usr/libexec/planck-start-modem"
++install -m 0644 "$script_dir/planck-modem.service" \
++	"$root/usr/lib/systemd/system/planck-modem.service"
++install -m 0644 "$script_dir/planck-rmtfs-storage.service" \
++	"$root/usr/lib/systemd/system/planck-rmtfs-storage.service"
++systemctl --root="$root" enable rmtfs-dir.service \
++	planck-rmtfs-storage.service planck-modem.service
++
++cp -a "$staging/lib/modules/$KERNEL_RELEASE" "$root/usr/lib/modules/"
++cp -a "$mount_dir/root/usr/lib/firmware/qcom" "$root/usr/lib/firmware/"
++cp -a "$mount_dir/root/usr/lib/firmware/ath10k" "$root/usr/lib/firmware/"
++cp -a "$mount_dir/root/usr/lib/firmware/regulatory.db"* "$root/usr/lib/firmware/"
++
++bls_id="planck-workstation-$KERNEL_RELEASE"
++kernel_options="root=UUID=$EXPECTED_ROOT_UUID rw rootflags=subvol=root-workstation"
++kernel_options+=" console=tty0 console=ttyMSM0,115200n8"
++cat > "$boot/loader/entries/$bls_id.conf" <<EOF
++title Fedora Workstation 44 - Huawei MateBook E 2019
++version $KERNEL_RELEASE
++linux /boot/vmlinuz-$KERNEL_RELEASE
++initrd /boot/initramfs-$KERNEL_RELEASE.img
++devicetree /boot/dtb-$KERNEL_RELEASE/qcom/sdm850-huawei-matebook-e-2019.dtb
++options $kernel_options
++grub_users \$grub_users
++grub_arg --unrestricted
++grub_class fedora
++EOF
++
++systemd-firstboot --root="$root" --force --setup-machine-id --hostname=planck \
++	--prompt-root-password
++
++grub2-editenv "$boot/grub2/grubenv" create
++grub2-editenv "$boot/grub2/grubenv" set "saved_entry=$bls_id" menu_auto_hide=0 menu_show_once=1
++grub2-editenv "$boot/grub2/grubenv" list > /dev/null
++
++sync
++printf '\nWorkstation deployment complete.\n'
++printf 'Boot entry: %s\n' "$bls_id"
++printf 'Cloud fallback entry remains available in GRUB.\n'
+diff --git a/scripts/deploy-tqftpserv.sh b/scripts/deploy-tqftpserv.sh
+new file mode 100644
+index 000000000..0c33c53ed
+--- /dev/null
++++ b/scripts/deploy-tqftpserv.sh
+@@ -0,0 +1,47 @@
++#!/bin/sh
++set -eu
++
++PROJECT=/home/siem/文档/Projects/matebooke2019
++
++ROOT=${ROOT:-}
++if [ -z "$ROOT" ]; then
++	for candidate in /run/media/siem/*/root-workstation; do
++		if [ -d "$candidate/usr/lib/systemd/system" ]; then
++			ROOT=$candidate
++			break
++		fi
++	done
++fi
++
++if [ -z "$ROOT" ]; then
++	echo "could not find mounted Workstation rootfs" >&2
++	exit 1
++fi
++
++install -D -m 0755 /tmp/opencode/tqftpserv-aarch64 "$ROOT/usr/bin/tqftpserv"
++install -D -m 0755 /tmp/opencode/rmtfs-planck-aarch64 "$ROOT/usr/bin/rmtfs"
++install -D -m 0644 /tmp/opencode/bluetooth.ko.zst \
++  "$ROOT/usr/lib/modules/6.18.2-sdm845-ga49cccfa7c9c-dirty/kernel/net/bluetooth/bluetooth.ko.zst"
++install -D -m 0644 /tmp/opencode/btqca.ko.zst \
++  "$ROOT/usr/lib/modules/6.18.2-sdm845-ga49cccfa7c9c-dirty/kernel/drivers/bluetooth/btqca.ko.zst"
++install -D -m 0644 \
++  /tmp/opencode/sdm850-huawei-matebook-e-2019.dtb \
++  "$ROOT/boot/dtb-6.18.2-sdm845-ga49cccfa7c9c-dirty/qcom/sdm850-huawei-matebook-e-2019.dtb"
++install -D -m 0644 "$PROJECT/linux/scripts/tqftpserv.service" \
++  "$ROOT/usr/lib/systemd/system/tqftpserv.service"
++install -D -m 0644 "$PROJECT/linux/scripts/planck-modem.service" \
++  "$ROOT/usr/lib/systemd/system/planck-modem.service"
++install -D -m 0644 "$PROJECT/linux/scripts/bluetooth.service.d/10-planck.conf" \
++  "$ROOT/usr/lib/systemd/system/bluetooth.service.d/10-planck.conf"
++install -D -m 0644 \
++  "$PROJECT/FileRepository/qcsubsys850.inf_arm64_17e915ecb312d6ca/wlanmdsp.mbn" \
++  "$ROOT/usr/lib/firmware/wlanmdsp.mbn"
++install -D -m 0644 \
++  "$PROJECT/FileRepository/qcsubsys850.inf_arm64_17e915ecb312d6ca/wlanmdsp.mbn" \
++  "$ROOT/usr/lib/firmware/qcom/sdm850/HUAWEI/AL09/wlanmdsp.mbn"
++
++systemctl --root="$ROOT" enable tqftpserv.service planck-modem.service
++sync
++
++file "$ROOT/usr/bin/tqftpserv"
++sha256sum "$ROOT/usr/bin/tqftpserv" "$ROOT/usr/lib/firmware/wlanmdsp.mbn"
+diff --git a/scripts/planck-modem.service b/scripts/planck-modem.service
+new file mode 100644
+index 000000000..527d72813
+--- /dev/null
++++ b/scripts/planck-modem.service
+@@ -0,0 +1,12 @@
++[Unit]
++Description=Start Qualcomm MPSS for Huawei Planck
++Requires=planck-rmtfs-storage.service rmtfs-dir.service tqftpserv.service
++After=systemd-modules-load.service planck-rmtfs-storage.service rmtfs-dir.service tqftpserv.service
++
++[Service]
++Type=oneshot
++ExecStart=/usr/libexec/planck-start-modem
++RemainAfterExit=yes
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/scripts/planck-rmtfs-storage.service b/scripts/planck-rmtfs-storage.service
+new file mode 100644
+index 000000000..214fb5d11
+--- /dev/null
++++ b/scripts/planck-rmtfs-storage.service
+@@ -0,0 +1,15 @@
++[Unit]
++Description=Prepare Huawei Planck modem storage
++Before=rmtfs-dir.service
++
++[Service]
++Type=oneshot
++ExecStart=/usr/bin/install -d /var/lib/rmtfs
++ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fs1 /var/lib/rmtfs/modem_fs2
++ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fsc /var/lib/rmtfs/modem_fsg
++ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fsg_oem_1 /var/lib/rmtfs/modem_fsg_oem_2
++ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_tunning /var/lib/rmtfs/modem_tng
++RemainAfterExit=yes
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/scripts/planck-start-modem.sh b/scripts/planck-start-modem.sh
+new file mode 100755
+index 000000000..75127ed1d
+--- /dev/null
++++ b/scripts/planck-start-modem.sh
+@@ -0,0 +1,20 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0-only
++
++set -eu
++
++for attempt in $(seq 1 30); do
++	for remoteproc in /sys/class/remoteproc/remoteproc*; do
++		[ -r "$remoteproc/name" ] || continue
++		[ "$(cat "$remoteproc/name")" = "4080000.remoteproc" ] || continue
++
++		if [ "$(cat "$remoteproc/state")" != "running" ]; then
++			printf start > "$remoteproc/state"
++		fi
++		exit 0
++	done
++	sleep 1
++done
++
++printf '%s\n' 'MPSS remote processor did not appear' >&2
++exit 1
+diff --git a/scripts/tqftpserv.service b/scripts/tqftpserv.service
+new file mode 100644
+index 000000000..a383488ca
+--- /dev/null
++++ b/scripts/tqftpserv.service
+@@ -0,0 +1,14 @@
++[Unit]
++Description=Qualcomm QRTR TFTP firmware service
++After=systemd-modules-load.service
++Wants=systemd-modules-load.service
++Before=planck-modem.service
++
++[Service]
++ExecStart=/usr/bin/tqftpserv
++Restart=always
++RestartSec=1
++StateDirectory=tqftpserv
++
++[Install]
++WantedBy=multi-user.target

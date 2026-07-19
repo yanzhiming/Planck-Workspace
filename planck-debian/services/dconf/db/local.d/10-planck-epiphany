@@ -1,0 +1,4 @@
+[org/gnome/epiphany]
+homepage-url='https://cn.bing.com'
+default-search-engine='Bing'
+search-engine-providers=[{'url': <'https://cn.bing.com/search?q=%s'>, 'bang': <'!b'>, 'name': <'Bing'>}, {'url': <'https://duckduckgo.com/?q=%s&t=epiphany&kd=-1'>, 'bang': <'!ddg'>, 'name': <'DuckDuckGo'>}, {'url': <'https://www.google.com/search?q=%s'>, 'bang': <'!g'>, 'name': <'Google'>}]

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>bytedance-feishu.desktop</id>
+  <name>Feishu</name>
+  <summary>Team communication and collaboration</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <launchable type="desktop-id">bytedance-feishu.desktop</launchable>
+  <categories>
+    <category>Office</category>
+  </categories>
+</component>

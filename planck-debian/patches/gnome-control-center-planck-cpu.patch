@@ -1,0 +1,17 @@
+diff --git a/panels/system/about/cc-system-details-window.c b/panels/system/about/cc-system-details-window.c
+index 5ed3ab0..1f0081e 100644
+--- a/panels/system/about/cc-system-details-window.c
++++ b/panels/system/about/cc-system-details-window.c
+@@ -451,6 +451,12 @@ get_cpu_info ()
+   gpointer       key, value;
+   int            i;
+   int            j;
++  g_autofree char *hardware_model = NULL;
++
++  hardware_model = get_hardware_model_string ();
++  if (g_strcmp0 (hardware_model, "HUAWEI PAK-AL09") == 0)
++    return g_strdup ("Qualcomm Snapdragon 850");
++
+ 
+   counts = g_hash_table_new (g_str_hash, g_str_equal);
+   info = glibtop_get_sysinfo ();

@@ -1,0 +1,11 @@
+[Unit]
+Description=Record Planck modem capabilities
+After=ModemManager.service NetworkManager.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/planck-modem-report
+
+[Install]
+WantedBy=multi-user.target

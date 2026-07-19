@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -euo pipefail
+source "$(dirname -- "$0")/common.sh"
+
+command -v chroot >/dev/null || die "chroot is required"
+[[ -x $QEMU_BINARY ]] || die "QEMU arm64 binary is missing: $QEMU_BINARY"
+[[ -d $KERNEL_ARTIFACTS ]] || die "kernel artifacts are missing: $KERNEL_ARTIFACTS"
+[[ -x $PROJECT_DIR/build/userspace/tqftpserv/tqftpserv ]] || die "run make userspace first"
+[[ -x $PROJECT_DIR/build/userspace/rmtfs/rmtfs ]] || die "run make userspace first"
+
+package_list=${ROOTFS_PACKAGE_LIST:-config/packages.list}
+[[ $package_list = /* ]] || package_list="$PROJECT_DIR/$package_list"
+mapfile -t packages < <(awk '!/^[[:space:]]*#/ && NF { print $1 }' "$package_list")
+[[ ${#packages[@]} -gt 0 ]] || die "no Debian packages configured"
+include=$(IFS=,; printf '%s' "${packages[*]}")
+components=${DEBIAN_COMPONENTS// /,}
+
+if [[ -e $ROOTFS_DIR ]]; then
+	[[ ${ROOTFS_RESUME:-0} == 1 ]] ||
+		die "rootfs already exists; remove it with make clean before rebuilding"
+else
+	mkdir -p "$(dirname "$ROOTFS_DIR")"
+fi
+
+rootfs_tool=$ROOTFS_TOOL
+if [[ ${ROOTFS_RESUME:-0} == 1 ]]; then
+	rootfs_tool=resume
+elif [[ $rootfs_tool == auto ]]; then
+	if command -v mmdebstrap >/dev/null; then
+		rootfs_tool=mmdebstrap
+	elif command -v debootstrap >/dev/null; then
+		rootfs_tool=debootstrap
+	else
+		die "install mmdebstrap or debootstrap"
+	fi
+fi
+case $rootfs_tool in
+	resume)
+		[[ -x "$ROOTFS_DIR/usr/bin/qemu-aarch64-static" ]] ||
+			die "cannot resume rootfs without QEMU"
+		;;
+	mmdebstrap)
+		command -v mmdebstrap >/dev/null || die "mmdebstrap is not installed"
+		mmdebstrap --architectures=arm64 --variant=apt \
+			--components="$components" --include="$include" \
+			"$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"
+		;;
+	debootstrap)
+		command -v debootstrap >/dev/null || die "debootstrap is not installed"
+		[[ $EUID -eq 0 ]] || die "debootstrap fallback requires root; run make rootfs with sudo"
+		debootstrap --arch=arm64 --foreign --components="$components" \
+			--include="$include" "$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"
+		;;
+	*) die "unsupported ROOTFS_TOOL: $ROOTFS_TOOL" ;;
+esac
+
+qemu_in_rootfs="$ROOTFS_DIR/usr/bin/qemu-aarch64-static"
+install -D -m 0755 "$QEMU_BINARY" "$qemu_in_rootfs"
+if [[ $rootfs_tool == debootstrap ]]; then
+	DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+		/usr/bin/qemu-aarch64-static /bin/sh /debootstrap/debootstrap --second-stage
+fi
+
+install -d "$ROOTFS_DIR/etc/default" "$ROOTFS_DIR/etc/systemd/system/multi-user.target.wants" \
+	"$ROOTFS_DIR/etc/systemd/system/graphical.target.wants"
+install -d "$ROOTFS_DIR/var/log/journal"
+printf 'LANG=%s\nLANGUAGE=zh_CN:zh:en_US:en\n' "$ROOTFS_LOCALE" > "$ROOTFS_DIR/etc/default/locale"
+ln -sfn "/usr/share/zoneinfo/$ROOTFS_TIMEZONE" "$ROOTFS_DIR/etc/localtime"
+printf '%s\n' "$ROOTFS_TIMEZONE" > "$ROOTFS_DIR/etc/timezone"
+DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+	/usr/bin/qemu-aarch64-static /bin/sh /usr/sbin/locale-gen "$ROOTFS_LOCALE"
+DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+	/usr/bin/qemu-aarch64-static /usr/sbin/useradd --create-home \
+		--comment "Planck" --shell /bin/bash "$ROOTFS_USER"
+printf '%s:%s\n' "$ROOTFS_USER" "$ROOTFS_PASSWORD" | \
+	chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static /usr/sbin/chpasswd
+chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static \
+	/usr/sbin/usermod -aG sudo,adm,netdev "$ROOTFS_USER"
+if [[ -x $ROOTFS_DIR/usr/bin/xdg-user-dirs-update ]]; then
+	install -d -o "$(stat -c '%u' "$ROOTFS_DIR/home/$ROOTFS_USER")" \
+		-g "$(stat -c '%g' "$ROOTFS_DIR/home/$ROOTFS_USER")" \
+		"$ROOTFS_DIR/home/$ROOTFS_USER/.config"
+	chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static \
+		/usr/sbin/runuser -u "$ROOTFS_USER" -- env \
+		HOME="/home/$ROOTFS_USER" LANG="$ROOTFS_LOCALE" \
+		/usr/bin/xdg-user-dirs-update
+fi
+
+"$PROJECT_DIR/scripts/install-rime-ice.sh" "$ROOTFS_DIR"
+
+install -d "$ROOTFS_DIR/etc" "$ROOTFS_DIR/etc/NetworkManager/system-connections"
+printf 'planck\n' > "$ROOTFS_DIR/etc/hostname"
+cat > "$ROOTFS_DIR/etc/apt/sources.list.d/planck.sources" <<EOF
+Types: deb
+URIs: $DEBIAN_MIRROR
+Suites: $DEBIAN_SUITE ${DEBIAN_SUITE}-updates
+Components: $DEBIAN_COMPONENTS
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: $DEBIAN_SECURITY_MIRROR
+Suites: ${DEBIAN_SUITE}-security
+Components: $DEBIAN_COMPONENTS
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+: > "$ROOTFS_DIR/etc/apt/sources.list"
+cat > "$ROOTFS_DIR/etc/fstab" <<'EOF'
+# Replace the root device with the target installation's PARTUUID.
+# PARTUUID=REPLACE_WITH_ROOT_PARTUUID / ext4 defaults 0 1
+proc /proc proc nosuid,nodev,noexec,relatime 0 0
+EOF
+ln -sfn /lib/systemd/system/NetworkManager.service \
+	"$ROOTFS_DIR/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
+ln -sfn /lib/systemd/system/gdm3.service \
+	"$ROOTFS_DIR/etc/systemd/system/graphical.target.wants/gdm3.service"
+ln -sfn /lib/systemd/system/graphical.target \
+	"$ROOTFS_DIR/etc/systemd/system/default.target"
+
+"$PROJECT_DIR/scripts/install-kernel.sh" "$ROOTFS_DIR"
+"$PROJECT_DIR/scripts/install-overlay.sh" "$ROOTFS_DIR"
+release=$(<"$ROOTFS_DIR/boot/kernel.release")
+DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+	/usr/bin/qemu-aarch64-static /bin/sh /usr/sbin/update-initramfs -c -k "$release"
+rm -f "$qemu_in_rootfs"
+printf 'rootfs build complete\nrootfs: %s\n' "$ROOTFS_DIR"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Prepare Huawei Planck modem storage
+Before=rmtfs-dir.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -d /var/lib/rmtfs
+ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fs1 /var/lib/rmtfs/modem_fs2
+ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fsc /var/lib/rmtfs/modem_fsg
+ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_fsg_oem_1 /var/lib/rmtfs/modem_fsg_oem_2
+ExecStart=/usr/bin/touch /var/lib/rmtfs/modem_study /var/lib/rmtfs/modem_tunning /var/lib/rmtfs/modem_tng
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

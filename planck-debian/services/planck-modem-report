@@ -1,0 +1,23 @@
+#!/bin/sh
+
+set -eu
+
+output=/var/log/planck-modem-report.log
+sleep 20
+{
+	date --iso-8601=seconds
+	printf '%s\n' '=== mmcli -L ==='
+	mmcli -L || true
+	for modem in $(mmcli -L 2>/dev/null | sed -n 's#.*Modem/\([0-9][0-9]*\).*#\1#p'); do
+		printf '=== mmcli -m %s ===\n' "$modem"
+		mmcli -m "$modem" || true
+		printf '=== mmcli -m %s --command AT+CFUN? ===\n' "$modem"
+		mmcli -m "$modem" --command='AT+CFUN?' 2>&1 || true
+	done
+	printf '%s\n' '=== nmcli device ==='
+	nmcli device status || true
+	printf '%s\n' '=== nmcli radio ==='
+	nmcli radio all || true
+} > "$output" 2>&1
+chmod 0644 "$output"
+logger -t planck-modem-report "saved modem report to $output"

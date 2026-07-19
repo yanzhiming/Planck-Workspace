@@ -1,0 +1,66 @@
+# planck-debian
+
+Huawei MateBook E 2019（Planck）的 Debian arm64 rootfs 和可刷写镜像项目，默认
+发行版为 Debian trixie。
+
+## 职责边界
+
+`planck-kernel` 只维护内核源码、Planck DTS、驱动、配置、补丁和内核构建
+产物。`planck-debian` 负责 Debian rootfs、固件、QRTR、`tqftpserv`、`rmtfs`
+以及 systemd/udev 集成。Debian 项目从相邻目录
+`../planck-kernel/build/artifacts` 读取内核产物，不复制或编译内核。
+
+## 构建
+
+先安装主机工具：交叉编译器、Debian arm64 sysroot、`mmdebstrap` 或
+`debootstrap`、`qemu-aarch64-static`、`zstd` 和 C 开发工具。没有可用的
+交叉编译器默认 sysroot 时，在 `project.env` 中设置 `SYSROOT`。复制
+`project.env.example` 为 `project.env` 后，可以修改 `ROOTFS_USER`、
+`ROOTFS_PASSWORD`、`ROOTFS_LOCALE` 和 `ROOTFS_TIMEZONE`。
+
+```bash
+cd /home/siem/文档/Projects/planck-kernel
+make check
+make build
+
+cd /home/siem/文档/Projects/planck-debian
+make check
+make userspace
+make image
+# 或者同时生成镜像和 rootfs 归档
+make package
+```
+
+生成物：
+
+- `build/rootfs/`：已安装 overlay 和内核的 arm64 rootfs
+- `build/planck-debian-trixie-arm64.img`：GPT/UEFI 可刷写镜像；刷入大容量磁盘后，
+  可在目标设备上扩展 root 分区并保留约 10 GiB 未分配空间
+- `build/planck-debian-trixie-arm64.img.sha256`：镜像校验文件
+- `build/planck-debian-trixie-arm64.tar.zst`：rootfs 归档（`make package`）
+
+构建过程通过 QEMU 执行 arm64 rootfs 的第二阶段配置，不写入磁盘设备。
+默认账户为 `planck`，默认密码只适合本地 bring-up，正式使用前必须通过
+`project.env` 修改。
+
+## 当前桌面配置
+
+- GNOME Web 默认主页和搜索引擎为 Bing。
+- 默认音频、视频和 PDF 应用分别为 Rhythmbox、Showtime 和 Papers。
+- 预装 GDebi、家长控制、Extension Manager、Power Profiles Daemon 和 Flathub
+  配置；不自动安装 Decibels、WPS、飞书或微信。
+- 默认壁纸来自 `assets/wallpapers/HUAWEI/`，示例音乐安装到用户音乐目录。
+- GJS OSK 定制扩展位于 `assets/gnome-shell-extensions/gjsosk-planck/`，UUID 为
+  `gjsosk-planck`，状态栏名称为“虚拟键盘”。
+- GJS OSK 默认关闭声音和自动打开，使用紧凑型国际布局，支持中英文界面配置。
+
+## 刷写镜像
+
+确认目标设备和块设备后执行，命令会覆盖目标设备上的数据：
+
+```bash
+sudo dd if=build/planck-debian-trixie-arm64.img of=/dev/sdX bs=16M status=progress conv=fsync
+sync
+```
+
+使用实际设备路径替换 `/dev/sdX`，不要使用已挂载的分区路径。

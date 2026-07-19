@@ -1,0 +1,14 @@
+[Unit]
+Description=Qualcomm QRTR TFTP firmware service
+After=systemd-modules-load.service
+Wants=systemd-modules-load.service
+Before=planck-modem.service
+
+[Service]
+ExecStart=/usr/bin/tqftpserv
+Restart=always
+RestartSec=1
+StateDirectory=tqftpserv
+
+[Install]
+WantedBy=multi-user.target

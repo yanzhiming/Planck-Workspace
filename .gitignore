@@ -1,0 +1,8 @@
+# Local configuration and generated output
+**/project.env
+**/build/
+*.log
+
+# The Linux source tree is an independent upstream-derived Git repository.
+planck-kernel/src/
+

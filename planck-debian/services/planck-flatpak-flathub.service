@@ -1,0 +1,13 @@
+[Unit]
+Description=Configure the Flathub Flatpak remote
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/usr/bin/flatpak
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && flatpak remote-modify flathub --url=https://mirrors.ustc.edu.cn/flathub || { logger -t planck-flatpak-flathub "Flathub unavailable; will retry on the next boot"; exit 0; }'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
