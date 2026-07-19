@@ -74,6 +74,9 @@ rmtfs_sources=(qmi_rmtfs.c rmtfs.c rproc.c sharedmem.c storage.c util.c)
 rmtfs_objects=()
 for name in "${rmtfs_sources[@]}"; do
 	source="$PROJECT_DIR/userspace/rmtfs/$name"
+	if [[ -f $PROJECT_DIR/userspace-overrides/rmtfs/$name ]]; then
+		source="$PROJECT_DIR/userspace-overrides/rmtfs/$name"
+	fi
 	object="$rmtfs_build/${name%.c}.o"
 	"$cc" "${common_cflags[@]}" \
 		-I"$PROJECT_DIR/userspace/qrtr/include" \

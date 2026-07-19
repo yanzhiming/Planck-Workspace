@@ -1,0 +1,26 @@
+From 04429de052b963bb2d8312ac57b3eb537b01a4ba Mon Sep 17 00:00:00 2001
+From: Planck Maintainer <planck@localhost>
+Date: Mon, 20 Jul 2026 00:43:30 +0800
+Subject: [PATCH] storage: add Huawei Planck OEM FSG slots
+
+---
+ storage.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/storage.c b/storage.c
+index ee9d526..d2abf2f 100644
+--- a/storage.c
++++ b/storage.c
+@@ -41,6 +41,9 @@ static const struct partition partition_table[] = {
+ 	{ "/boot/modem_fs2", "modem_fs2", "modemst2" },
+ 	{ "/boot/modem_fsc", "modem_fsc", "fsc" },
+ 	{ "/boot/modem_fsg", "modem_fsg", "fsg" },
++	/* Huawei Planck exposes two additional OEM FSG slots. */
++	{ "/boot/modem_fsg_oem_1", "modem_fsg_oem_1", "modem_fsg_oem_1" },
++	{ "/boot/modem_fsg_oem_2", "modem_fsg_oem_2", "modem_fsg_oem_2" },
+ 	{ "/boot/modem_study", "modem_study", "study" },
+ 	{ "/boot/modem_tunning", "modem_tunning", "tunning" },
+ 	{ "/boot/modem_tng", "modem_tng", "tunning" },
+-- 
+2.53.0
+

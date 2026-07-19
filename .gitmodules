@@ -1,0 +1,10 @@
+[submodule "planck-debian/userspace/qrtr"]
+	path = planck-debian/userspace/qrtr
+	url = https://github.com/linux-msm/qrtr.git
+[submodule "planck-debian/userspace/rmtfs"]
+	path = planck-debian/userspace/rmtfs
+	url = https://github.com/linux-msm/rmtfs.git
+[submodule "planck-debian/userspace/tqftpserv"]
+	path = planck-debian/userspace/tqftpserv
+	url = https://github.com/linux-msm/tqftpserv.git
+
