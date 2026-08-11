@@ -1,0 +1,13 @@
+[Unit]
+Description=Lock Planck sessions on power key press
+After=systemd-logind.service
+Requires=systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/planck-power-key-lock
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

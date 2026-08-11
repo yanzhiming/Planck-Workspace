@@ -1,0 +1,15 @@
+#!/bin/sh
+
+export HOME=/root
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+printf '%s\n' 'Planck rescue: loading display drivers' > /dev/console
+modprobe ti_sn65dsi86 > /dev/console 2>&1 || true
+modprobe msm > /dev/console 2>&1 || true
+sleep 3
+
+printf '%s\n' 'Planck rescue: starting root shell on tty1' > /dev/console
+while true; do
+	setsid /sbin/agetty --autologin root --noclear tty1 linux
+	sleep 1
+done

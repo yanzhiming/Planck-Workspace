@@ -56,10 +56,10 @@
       <default>false</default>
     </key>
     <key name="font-size-px" type="i">
-      <default>14</default>
+      <default>18</default>
     </key>
     <key name="font-bold" type="b">
-      <default>false</default>
+      <default>true</default>
     </key>
     <key name="border-spacing-px" type="i">
       <default>3</default>

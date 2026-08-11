@@ -1,0 +1,12 @@
+[Unit]
+Description=Set the Planck per-installation network MAC
+After=local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/libexec/planck-network-mac &'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

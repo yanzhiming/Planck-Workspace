@@ -21,6 +21,7 @@ install -d "$rootfs/boot" "$rootfs/lib"
 install -m 0644 "$KERNEL_ARTIFACTS/Image" "$rootfs/boot/Image"
 install -m 0644 "$KERNEL_ARTIFACTS/config-$release" "$rootfs/boot/config-$release"
 install -m 0644 "$KERNEL_ARTIFACTS/Module.symvers" "$rootfs/boot/Module.symvers-$release"
+rm -rf "$rootfs/lib/modules/$release"
 install -d "$rootfs/lib/modules/$release"
 cp -a "$modules/lib/modules/$release/." "$rootfs/lib/modules/$release/"
 

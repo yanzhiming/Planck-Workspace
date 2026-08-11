@@ -71,9 +71,12 @@ ln -sfn "/usr/share/zoneinfo/$ROOTFS_TIMEZONE" "$ROOTFS_DIR/etc/localtime"
 printf '%s\n' "$ROOTFS_TIMEZONE" > "$ROOTFS_DIR/etc/timezone"
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
 	/usr/bin/qemu-aarch64-static /bin/sh /usr/sbin/locale-gen "$ROOTFS_LOCALE"
-DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-	/usr/bin/qemu-aarch64-static /usr/sbin/useradd --create-home \
-		--comment "Planck" --shell /bin/bash "$ROOTFS_USER"
+if ! awk -F: -v user="$ROOTFS_USER" '$1 == user { found=1 } END { exit !found }' \
+	"$ROOTFS_DIR/etc/passwd"; then
+	DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+		/usr/bin/qemu-aarch64-static /usr/sbin/useradd --create-home \
+			--comment "Planck" --shell /bin/bash "$ROOTFS_USER"
+fi
 printf '%s:%s\n' "$ROOTFS_USER" "$ROOTFS_PASSWORD" | \
 	chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static /usr/sbin/chpasswd
 chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static \

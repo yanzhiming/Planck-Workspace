@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+new_uuid()
+{
+	local uuid
+
+	if [[ -r /proc/sys/kernel/random/uuid ]]; then
+		IFS= read -r uuid < /proc/sys/kernel/random/uuid
+		printf '%s\n' "$uuid"
+	elif command -v uuidgen >/dev/null; then
+		uuidgen
+	else
+		die '无法生成 UUID'
+	fi
+}
+
+usage()
+{
+	cat <<'EOF'
+用法:
+  planck-install [--image FILE] [--target DEVICE] [--no-grow-root]
+
+FILE 可以是 .img 或 .img.zst。
+DEVICE 必须是整块磁盘，例如 /dev/sdb 或 /dev/nvme0n1，不能是分区。
+默认会扩展大于镜像的目标盘 root 分区；使用 --no-grow-root 禁用。
+EOF
+}
+
+[[ $EUID -eq 0 ]] || die '请使用 sudo 运行'
+trap 'printf "\n写入失败或被中断；目标盘可能处于不完整状态。\n" >&2' ERR
+command -v lsblk >/dev/null || die '需要 lsblk'
+command -v blkid >/dev/null || die '需要 blkid'
+command -v blockdev >/dev/null || die '需要 blockdev'
+command -v dd >/dev/null || die '需要 dd'
+command -v findmnt >/dev/null || die '需要 findmnt'
+command -v mount >/dev/null || die '需要 mount'
+command -v umount >/dev/null || die '需要 umount'
+command -v losetup >/dev/null || die '需要 losetup'
+command -v mkfs.vfat >/dev/null || die '需要 mkfs.vfat'
+command -v partprobe >/dev/null || die '需要 partprobe'
+command -v parted >/dev/null || die '需要 parted'
+command -v sfdisk >/dev/null || die '需要 sfdisk'
+command -v tune2fs >/dev/null || die '需要 tune2fs'
+command -v resize2fs >/dev/null || die '需要 resize2fs'
+command -v e2fsck >/dev/null || die '需要 e2fsck'
+command -v udevadm >/dev/null || die '需要 udevadm'
+
+image=${PLANCK_IMAGE:-}
+target=${PLANCK_TARGET:-}
+grow_root=1
+
+while (($#)); do
+	case $1 in
+		--help|-h)
+			usage
+			exit 0
+			;;
+		--image)
+			(($# >= 2)) || die '--image 缺少参数'
+			image=$2
+			shift 2
+			;;
+		--target)
+			(($# >= 2)) || die '--target 缺少参数'
+			target=$2
+			shift 2
+			;;
+		--no-grow-root)
+			grow_root=0
+			shift
+			;;
+		*)
+			[[ -z $image ]] || die "未知参数: $1"
+			image=$1
+			shift
+			;;
+	esac
+done
+
+if [[ -z $image ]]; then
+	read -r -p '请输入镜像完整路径: ' image
+fi
+[[ -f $image ]] || die "镜像不存在: $image"
+image=$(readlink -f "$image")
+
+case $image in
+	*.img.zst)
+		command -v zstd >/dev/null || die '需要 zstd 才能写入压缩镜像'
+		zstd -t "$image" >/dev/null || die '压缩镜像校验失败'
+		image_size=$(zstd -q -d -c "$image" | wc -c)
+		;;
+	*.img)
+		image_size=$(stat -c '%s' "$image")
+		;;
+	*)
+		die '只支持 .img 或 .img.zst 镜像'
+		;;
+esac
+
+if [[ -f $image.sha256 ]]; then
+	(
+		cd "$(dirname "$image")"
+		sha256sum -c "$(basename "$image").sha256"
+	) || die '镜像 SHA256 校验失败'
+fi
+
+disk_for_path()
+{
+	local source parent
+	source=$(findmnt -no SOURCE -T "$1" 2>/dev/null || true)
+	source=${source%%[*}
+	while [[ $source == /dev/* && $(lsblk -ndo TYPE "$source" 2>/dev/null || true) != disk ]]; do
+		parent=$(lsblk -ndo PKNAME "$source" 2>/dev/null || true)
+		[[ -n $parent ]] || break
+		source=/dev/$parent
+	done
+	[[ $source == /dev/* ]] && printf '%s\n' "$source"
+}
+
+root_disk=$(disk_for_path / || true)
+boot_disk=$(disk_for_path /boot/efi || true)
+image_disk=$(disk_for_path "$image" || true)
+
+printf '\n可写入磁盘：\n'
+lsblk -dpno NAME,SIZE,MODEL,SERIAL,TRAN,RM,TYPE
+printf '当前根文件系统所在盘: %s\n' "${root_disk:-unknown}"
+printf '当前 EFI 所在盘: %s\n' "${boot_disk:-unknown}"
+
+if [[ -z $target ]]; then
+	read -r -p '输入目标整块磁盘（例如 /dev/sdb 或 /dev/nvme0n1）: ' target
+fi
+[[ $target == /dev/* && -b $target ]] || die '目标必须是 /dev/ 下的块设备'
+target=$(readlink -f "$target")
+target_type=$(lsblk -ndo TYPE "$target")
+[[ $target_type == disk || (${PLANCK_ALLOW_LOOP_TARGET:-0} == 1 && $target_type == loop) ]] ||
+	die '目标必须是整块磁盘，不能指定分区'
+[[ $(lsblk -ndo RO "$target") == 0 ]] || die '目标磁盘是只读设备'
+
+[[ $target != "$root_disk" && $target != "$boot_disk" ]] ||
+	die '拒绝覆盖当前正在运行的根盘或 EFI 盘'
+[[ -z $image_disk || $target != "$image_disk" ]] ||
+	die '拒绝覆盖镜像文件所在的目标盘，请先把镜像放到其他磁盘'
+
+disk_size=$(blockdev --getsize64 "$target")
+((disk_size >= image_size)) || die '目标磁盘容量不足'
+target_sector_size=$(blockdev --getss "$target")
+if ((target_sector_size != 512)) && [[ $image != *.img ]]; then
+	die '4K 扇区目标需要未压缩 .img 镜像以重建 ESP'
+fi
+
+while read -r child type; do
+	[[ $child == "$target" || $type == part ]] && continue
+	die "目标盘存在活动的 $type 映射: $child，请先停用后重试"
+done < <(lsblk -lnpo NAME,TYPE "$target")
+
+mapfile -t mounted_parts < <(
+	while read -r part type; do
+		[[ $part != "$target" ]] || continue
+		findmnt -rn -S "$part" -o TARGET || true
+	done < <(lsblk -lnpo NAME,TYPE "$target")
+)
+if lsblk -nrpo MOUNTPOINTS "$target" | grep -Fxq '[SWAP]'; then
+	die '目标盘包含活动 swap，请先执行 swapoff 后重试'
+fi
+if ((${#mounted_parts[@]})); then
+	printf '目标盘当前有挂载点:\n'
+	printf '  %s\n' "${mounted_parts[@]}"
+	read -r -p '卸载这些分区并继续？[y/N] ' answer
+	[[ $answer == y || $answer == Y ]] || die '已取消'
+	while read -r part type; do
+		[[ $part != "$target" ]] || continue
+		if findmnt -rn -S "$part" >/dev/null; then
+			umount "$part" || die "无法卸载 $part"
+		fi
+	done < <(lsblk -lnpo NAME,TYPE "$target")
+fi
+
+printf '\n目标设备信息:\n'
+lsblk "$target"
+printf '警告：%s 上的全部数据将被清除。\n' "$target"
+read -r -p "输入目标设备名 $target 以继续: " confirm
+[[ $confirm == "$target" ]] || die '确认不匹配，已取消'
+
+cleanup_mounts()
+{
+	[[ -n ${esp_mount:-} ]] && umount "$esp_mount" 2>/dev/null || true
+	[[ -n ${root_mount:-} ]] && umount "$root_mount" 2>/dev/null || true
+	[[ -n ${esp_mount:-} ]] && rmdir "$esp_mount" 2>/dev/null || true
+	[[ -n ${root_mount:-} ]] && rmdir "$root_mount" 2>/dev/null || true
+	[[ -n ${source_esp_mount:-} ]] && umount "$source_esp_mount" 2>/dev/null || true
+	[[ -n ${source_esp_mount:-} ]] && rmdir "$source_esp_mount" 2>/dev/null || true
+	[[ -n ${esp_seed_mount:-} ]] && umount "$esp_seed_mount" 2>/dev/null || true
+	[[ -n ${esp_seed_mount:-} ]] && rmdir "$esp_seed_mount" 2>/dev/null || true
+	[[ -n ${source_loop:-} ]] && losetup -d "$source_loop" 2>/dev/null || true
+}
+trap cleanup_mounts EXIT
+
+sync
+case $image in
+	*.img.zst)
+		zstd -q -d -c "$image" | dd of="$target" bs=16M status=progress conv=fsync
+		;;
+	*.img)
+		dd if="$image" of="$target" bs=16M status=progress conv=fsync
+		;;
+esac
+sync
+partprobe "$target" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+
+if ((target_sector_size != 512)); then
+	# The image GPT and FAT ESP use 512-byte sectors. Recreate them for UFS.
+	parted -s "$target" mklabel gpt
+	parted -s "$target" mkpart ESP fat32 1MiB 513MiB
+	parted -s "$target" set 1 esp on
+	parted -s "$target" mkpart root ext4 513MiB 100%
+	partprobe "$target" 2>/dev/null || true
+	udevadm settle 2>/dev/null || true
+	mapfile -t sector_target_parts < <(
+		lsblk -lnpo NAME,TYPE "$target" | awk '$2 == "part" { print $1 }'
+	)
+	((${#sector_target_parts[@]} >= 2)) || die '无法检测 4K 扇区目标分区'
+	esp_seed_part=${sector_target_parts[0]}
+
+	source_loop=$(losetup --find --show --partscan --sector-size 512 "$image")
+	udevadm settle 2>/dev/null || true
+	source_esp_mount=$(mktemp -d)
+	esp_seed_mount=$(mktemp -d)
+	mount "${source_loop}p1" "$source_esp_mount"
+	mkfs.vfat -F 32 -S "$target_sector_size" -n PLANCK_EFI "$esp_seed_part"
+	mount -t vfat "$esp_seed_part" "$esp_seed_mount"
+	cp -a "$source_esp_mount/." "$esp_seed_mount/"
+	sync
+	umount "$esp_seed_mount"
+	rmdir "$esp_seed_mount"
+	umount "$source_esp_mount"
+	rmdir "$source_esp_mount"
+	losetup -d "$source_loop"
+	unset source_loop source_esp_mount
+	partprobe "$target" 2>/dev/null || true
+	udevadm settle 2>/dev/null || true
+fi
+
+mapfile -t target_parts < <(
+	lsblk -lnpo NAME,TYPE "$target" | awk '$2 == "part" { print $1 }'
+)
+((${#target_parts[@]} >= 2)) || die '写入后未检测到 ESP 和 root 分区'
+esp_part=${target_parts[0]}
+root_part=${target_parts[1]}
+
+if ((grow_root)) && ((disk_size > image_size)); then
+	sfdisk --relocate gpt-bak-std "$target"
+	partprobe "$target" 2>/dev/null || true
+	udevadm settle 2>/dev/null || true
+	parted -s "$target" resizepart 2 100%
+	partprobe "$target" 2>/dev/null || true
+	udevadm settle 2>/dev/null || true
+	e2fsck -f -y "$root_part"
+	resize2fs "$root_part"
+fi
+
+printf '为目标盘生成独立 GPT 和分区 UUID...\n'
+sfdisk --disk-id "$target" "$(new_uuid)"
+sfdisk --part-uuid "$target" 1 "$(new_uuid)"
+sfdisk --part-uuid "$target" 2 "$(new_uuid)"
+partprobe "$target" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+tune2fs -U random "$root_part" >/dev/null
+root_uuid=$(blkid -s UUID -o value "$root_part")
+root_partuuid=$(blkid -s PARTUUID -o value "$root_part")
+[[ -n $root_uuid && -n $root_partuuid ]] || die '无法读取目标 root UUID/PARTUUID'
+
+root_mount=$(mktemp -d)
+esp_mount=$(mktemp -d)
+mount "$root_part" "$root_mount"
+mount "$esp_part" "$esp_mount"
+
+if [[ -f $root_mount/etc/fstab ]]; then
+	if grep -q '^# PARTUUID=REPLACE_WITH_ROOT_PARTUUID ' "$root_mount/etc/fstab"; then
+		sed -i \
+			"/^# PARTUUID=REPLACE_WITH_ROOT_PARTUUID /c\\PARTUUID=$root_partuuid / ext4 defaults 0 1" \
+			"$root_mount/etc/fstab"
+	else
+		sed -E -i \
+			"s#^(PARTUUID|UUID)=[^[:space:]]+([[:space:]]+/[[:space:]]+ext4.*)#PARTUUID=$root_partuuid\\2#" \
+			"$root_mount/etc/fstab"
+	fi
+fi
+if [[ -d $esp_mount/loader/entries ]]; then
+	while IFS= read -r -d '' entry; do
+		sed -E -i "s#root=UUID=[^[:space:]]+#root=UUID=$root_uuid#g" "$entry"
+	done < <(find "$esp_mount/loader/entries" -type f -name '*.conf' -print0)
+fi
+sync
+cleanup_mounts
+trap - EXIT
+
+partprobe "$target" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+[[ $(blkid -s UUID -o value "${target_parts[1]}") == "$root_uuid" ]] ||
+	die '写入后 UUID 校验失败'
+printf '\n写入完成，目标盘已使用独立 UUID。\n'
+lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,PARTUUID,MOUNTPOINTS "$target"
+printf '请关机并拔出安装介质，然后从 %s 启动。\n' "$target"

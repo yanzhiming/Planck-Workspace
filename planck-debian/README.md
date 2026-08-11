@@ -56,11 +56,30 @@ make package
 
 ## 刷写镜像
 
-确认目标设备和块设备后执行，命令会覆盖目标设备上的数据：
+镜像内置的 GPT 和 ext4 UUID 在每次构建时会随机生成；安装器写入目标盘后还会再次
+随机化 GPT、分区和 rootfs UUID，并同步修改 EFI loader 与 `fstab`，因此同一个镜像
+同时用于 U 盘、移动硬盘和内部 UFS 时不会发生 root UUID 冲突。
+
+安装器支持 USB/U 盘、移动硬盘和内部 UFS。必须指定整块磁盘，不能指定分区；默认会
+把大于镜像的目标盘 root 分区扩展到磁盘末尾：
 
 ```bash
-sudo dd if=build/planck-debian-trixie-arm64.img of=/dev/sdX bs=16M status=progress conv=fsync
-sync
+sudo /usr/local/sbin/planck-install \
+  --image /path/to/planck-debian-trixie-arm64.img \
+  --target /dev/sdX
 ```
 
-使用实际设备路径替换 `/dev/sdX`，不要使用已挂载的分区路径。
+开发树中也可以直接运行：
+
+```bash
+sudo planck-debian/scripts/planck-install \
+  --image planck-debian/build/planck-debian-trixie-arm64.img \
+  --target /dev/sdX
+```
+
+使用实际整盘路径替换 `/dev/sdX`，UFS 通常是 `/dev/sda` 或 `/dev/nvme0n1`，不要使用
+已挂载的当前系统盘。脚本会显示目标盘信息并要求再次输入完整设备名确认；写入会清除
+目标盘全部数据。写入完成后关机，拔出安装介质，再从目标盘启动。
+
+内部 UFS 启动异常的分层测试、日志采集和回滚步骤见
+[`docs/内部UFS启动测试.md`](docs/内部UFS启动测试.md)。

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+state=/var/lib/planck/network-mac
+ip=/usr/sbin/ip
+
+valid_mac() {
+	[[ $1 =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]
+}
+
+random_wifi_mac() {
+	local bytes
+	read -r -a bytes < <(od -An -N5 -tx1 /dev/urandom)
+	printf '02:%s:%s:%s:%s:%s\n' "${bytes[@]}"
+}
+
+mkdir -p "$(dirname "$state")"
+if [[ ! -r $state ]]; then
+	wifi_mac=$(random_wifi_mac)
+	install -m 0600 /dev/null "$state"
+	printf 'WIFI_MAC=%s\n' "$wifi_mac" > "$state"
+fi
+
+# The Wi-Fi address is generated once per installation and reused thereafter.
+# shellcheck disable=SC1090
+source "$state"
+valid_mac "$WIFI_MAC" || exit 0
+
+for _ in {1..90}; do
+	for device_path in /sys/class/net/*/wireless; do
+		[[ -d $device_path ]] || continue
+		wifi_device=${device_path%/wireless}
+		wifi_device=${wifi_device##*/}
+		"$ip" link set dev "$wifi_device" down
+		"$ip" link set dev "$wifi_device" address "$WIFI_MAC"
+		"$ip" link set dev "$wifi_device" up
+		exit 0
+	done
+	sleep 1
+done
+
+exit 0

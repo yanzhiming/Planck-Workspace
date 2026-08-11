@@ -351,6 +351,9 @@ export default class GjsOskPreferences extends ExtensionPreferences {
         let iconTheme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
         iconTheme.add_search_path(UIFolderPath + `/icons`);
         const settings = this.getSettings('org.gnome.shell.extensions.gjsosk');
+        settings.set_boolean('indicator-enabled', true);
+        settings.set_boolean('play-sound', false);
+        settings.set_int('enable-tap-gesture', 0);
 
         const page1 = new Adw.PreferencesPage({
             title: _("常规"),
@@ -527,7 +530,6 @@ export default class GjsOskPreferences extends ExtensionPreferences {
         const indEnabledRow = new Adw.ActionRow({
             title: _('显示面板指示器')
         });
-        behaviorGroup.add(indEnabledRow);
 
         const indEnabled = new Gtk.Switch({
             active: settings.get_boolean("indicator-enabled"),
@@ -553,7 +555,6 @@ export default class GjsOskPreferences extends ExtensionPreferences {
             title: _('播放声音'),
             show_enable_switch: true
         });
-        behaviorGroup.add(soundPlayRow);
         soundPlayRow.enable_expansion = settings.get_boolean('play-sound')
 
         const fileRow = new Adw.ActionRow({
@@ -630,7 +631,6 @@ export default class GjsOskPreferences extends ExtensionPreferences {
         const row1t5 = new Adw.ActionRow({
             title: _('点击文本框时打开')
         });
-        behaviorGroup.add(row1t5);
 
 
         let dragOptList = [_("从不"), _("仅触摸时"), _("始终")];

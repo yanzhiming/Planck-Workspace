@@ -12,11 +12,12 @@ if [[ ! -f $OUTPUT_DIR/.config ]]; then
 		KCONFIG_ALLCONFIG="$KERNEL_CONFIG_FRAGMENT" kernel_make allnoconfig
 	else
 		kernel_make "$KERNEL_DEFCONFIG"
-		"$SRC_DIR/scripts/kconfig/merge_config.sh" -m -O "$OUTPUT_DIR" \
-			"$OUTPUT_DIR/.config" "$KERNEL_CONFIG_FRAGMENT"
-		kernel_make olddefconfig
 	fi
 fi
+
+"$SRC_DIR/scripts/kconfig/merge_config.sh" -m -O "$OUTPUT_DIR" \
+	"$OUTPUT_DIR/.config" "$KERNEL_CONFIG_FRAGMENT"
+kernel_make olddefconfig
 
 kernel_make Image modules "$DTB_TARGET"
 release=$(kernel_make -s kernelrelease)

@@ -23,7 +23,7 @@ fi
 : "${ROOTFS_TIMEZONE:=Asia/Shanghai}"
 : "${IMAGE_SIZE:=8G}"
 : "${EFI_SIZE_MIB:=512}"
-: "${KERNEL_OPTIONS:=loglevel=7 ignore_loglevel systemd.log_level=debug systemd.log_target=journal}"
+: "${KERNEL_OPTIONS:=console=tty0 console=ttyMSM0,115200n8 loglevel=7 ignore_loglevel panic=0 oops=panic usbcore.autosuspend=-1 usb-storage.quirks=0bda:9210:u systemd.log_level=info systemd.log_target=journal}"
 : "${IMAGE_PATH:=$PROJECT_DIR/build/planck-debian-${DEBIAN_SUITE}-arm64.img}"
 : "${ROOTFS_DIR:=$PROJECT_DIR/build/rootfs}"
 : "${STAGING_DIR:=$PROJECT_DIR/build/rootfs-overlay}"

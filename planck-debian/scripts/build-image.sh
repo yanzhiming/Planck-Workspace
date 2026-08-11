@@ -81,5 +81,8 @@ EOF
 sync
 cleanup
 trap - EXIT
-sha256sum "$IMAGE_PATH" > "$IMAGE_PATH.sha256"
+(
+	cd "$(dirname "$IMAGE_PATH")"
+	sha256sum "$(basename "$IMAGE_PATH")" > "$(basename "$IMAGE_PATH").sha256"
+)
 printf 'image: %s\nchecksum: %s\n' "$IMAGE_PATH" "$IMAGE_PATH.sha256"

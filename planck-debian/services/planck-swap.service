@@ -1,0 +1,12 @@
+[Unit]
+Description=Create and enable the 4 GiB Planck swapfile
+After=local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/planck-swap
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -16,6 +16,8 @@ install -d "$rootfs/usr/lib/firmware" "$rootfs/usr/bin" \
 	"$rootfs/etc/udev/rules.d" "$rootfs/etc/modules-load.d" \
 	"$rootfs/etc/systemd/journald.conf.d" \
 	"$rootfs/etc/systemd/logind.conf.d" \
+	"$rootfs/etc/systemd/sleep.conf.d" \
+	"$rootfs/etc/NetworkManager/conf.d" \
 	"$rootfs/etc/ssh/sshd_config.d" \
 	"$rootfs/etc/initramfs-tools/hooks" "$rootfs/etc/dconf/profile" \
 	"$rootfs/etc/dconf/db/local.d" "$rootfs/var/log/journal" \
@@ -25,6 +27,13 @@ install -d "$rootfs/usr/lib/firmware" "$rootfs/usr/bin" \
 	"$rootfs/usr/local/share/applications" "$rootfs/etc/xdg"
 
 install -d "$rootfs/usr/share/backgrounds/HUAWEI"
+install -D -m 0755 "$PROJECT_DIR/scripts/planck-install" "$rootfs/usr/local/sbin/planck-install"
+install -D -m 0755 "$SERVICES_DIR/planck-power-key-lock" \
+	"$rootfs/usr/libexec/planck-power-key-lock"
+install -D -m 0755 "$PROJECT_DIR/scripts/planck-network-mac" \
+	"$rootfs/usr/libexec/planck-network-mac"
+install -D -m 0755 "$PROJECT_DIR/scripts/planck-swap" \
+	"$rootfs/usr/libexec/planck-swap"
 tar -C "$wallpaper_source" -cf - . | \
 	tar -C "$rootfs/usr/share/backgrounds/HUAWEI" -xf -
 install -m 0644 "$wallpaper_source/../planck-wallpapers.xml" \
@@ -68,6 +77,19 @@ fi
 user_home="$rootfs/home/$ROOTFS_USER"
 user_dirs_file="$user_home/.config/user-dirs.dirs"
 [[ -r $user_dirs_file ]] || die "XDG user directories file is missing: $user_dirs_file"
+user_uid=$(stat -c '%u' "$user_home")
+user_gid=$(stat -c '%g' "$user_home")
+localized_user_dirs="$SERVICES_DIR/xdg/${ROOTFS_LOCALE%%.*}/user-dirs.dirs"
+if [[ -r $localized_user_dirs ]]; then
+	install -o "$user_uid" -g "$user_gid" -m 0644 "$localized_user_dirs" "$user_dirs_file"
+fi
+while IFS='=' read -r _ user_dir; do
+	user_dir=${user_dir#\"}
+	user_dir=${user_dir%\"}
+	case $user_dir in
+	\$HOME/*) install -d -o "$user_uid" -g "$user_gid" "$user_home/${user_dir#\$HOME/}" ;;
+	esac
+done < "$user_dirs_file"
 music_dir=$(awk -F= '$1 == "XDG_MUSIC_DIR" { gsub(/^"|"$/, "", $2); print $2; exit }' "$user_dirs_file")
 case $music_dir in
 \$HOME/*) music_dest="$user_home/${music_dir#\$HOME/}" ;;
@@ -117,6 +139,10 @@ install -m 0644 "$SERVICES_DIR/journald/planck-debug.conf" \
 	"$rootfs/etc/systemd/journald.conf.d/planck-debug.conf"
 install -m 0644 "$SERVICES_DIR/logind/planck.conf" \
 	"$rootfs/etc/systemd/logind.conf.d/planck.conf"
+install -m 0644 "$SERVICES_DIR/systemd/sleep.conf.d/planck.conf" \
+	"$rootfs/etc/systemd/sleep.conf.d/planck.conf"
+install -m 0644 "$SERVICES_DIR/NetworkManager/10-planck-mac.conf" \
+	"$rootfs/etc/NetworkManager/conf.d/10-planck-mac.conf"
 install -m 0755 "$SERVICES_DIR/initramfs-tools/hooks/planck-firmware" \
 	"$rootfs/etc/initramfs-tools/hooks/planck-firmware"
 install -m 0755 "$SERVICES_DIR/planck-modem-report" \

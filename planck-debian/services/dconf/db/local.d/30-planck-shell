@@ -1,7 +1,10 @@
 [org/gnome/shell]
-enabled-extensions=['gjsosk-planck']
+enabled-extensions=['gjsosk-planck', 'app-tray']
 disable-user-extensions=false
 favorite-apps=['org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Rhythmbox3.desktop', 'org.gnome.Showtime.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Evolution.desktop', 'org.gnome.Console.desktop', 'wps-office-prometheus.desktop']
+
+[org/gnome/settings-daemon/plugins/power]
+power-button-action='nothing'
 
 [org/gnome/desktop/app-folders]
 folder-children=['Utilities', 'System', 'WPSOffice']

@@ -166,6 +166,9 @@ export default class GjsOskExtension extends Extension {
         if (this.settings == null) {
             return;
         }
+        this.settings.set_boolean('indicator-enabled', true);
+        this.settings.set_boolean('play-sound', false);
+        this.settings.set_int('enable-tap-gesture', 0);
         this.disableEdgeSwipeSettings = this.settings.get_boolean("disable-edge-swipe");
         this.darkSchemeSettings = this.getSettings("org.gnome.desktop.interface");
         this.inputLanguageSettings = InputSourceManager.getInputSourceManager();
@@ -184,7 +187,7 @@ export default class GjsOskExtension extends Extension {
 
         let [okL, contentsL] = GLib.file_get_contents(this.path + '/physicalLayouts.json');
         if (okL) {
-            layouts = JSON.parse(contentsL);
+            layouts = JSON.parse(new TextDecoder().decode(contentsL));
         }
 
         let rawCustomLayouts = this.settings.get_string("custom-layout") || "[]";
@@ -367,7 +370,7 @@ export default class GjsOskExtension extends Extension {
                         throw new Error(`Failed to read keycodes from ${keycodesPath}`);
                     }
 
-                    keycodes = JSON.parse(contents);
+                    keycodes = JSON.parse(new TextDecoder().decode(contents));
 
                     if (this.Keyboard) {
                         this.Keyboard.destroy();
@@ -442,10 +445,8 @@ export default class GjsOskExtension extends Extension {
             Main.panel.addToStatusArea("虚拟键盘", this._indicator);
         }
 
-        this._toggle = new KeyboardMenuToggle(this);
-        this._quick_settings_indicator = new QuickSettings.SystemIndicator();
-        this._quick_settings_indicator.quickSettingsItems.push(this._toggle);
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._quick_settings_indicator);
+        this._toggle = null;
+        this._quick_settings_indicator = null;
         this.open_interval();
 
         this.keyboardVisibilityHandler = this.openBit.connect('changed::keyboard-visible', () => {
@@ -533,9 +534,11 @@ export default class GjsOskExtension extends Extension {
         this.gnomeKeyboardSettings.disconnect(this.isGnomeKeyboardEnabledHandler)
         this.gnomeKeyboardSettings.set_boolean('screen-keyboard-enabled', this.isGnomeKeyboardEnabled);
 
-        this._quick_settings_indicator.quickSettingsItems.forEach(item => item.destroy());
-        this._quick_settings_indicator.destroy();
-        this._quick_settings_indicator = null;
+        if (this._quick_settings_indicator !== null) {
+            this._quick_settings_indicator.destroy();
+            this._quick_settings_indicator = null;
+        }
+        this._toggle = null;
 
         if (this._indicator !== null) {
             this._indicator.destroy();
@@ -563,10 +566,6 @@ export default class GjsOskExtension extends Extension {
         if (this.openInterval !== null) {
             clearInterval(this.openInterval);
             this.openInterval = null;
-        }
-        if (this._toggle !== null) {
-            this._toggle.destroy()
-            this._toggle = null
         }
         this.settings = null
         this.Keyboard = null

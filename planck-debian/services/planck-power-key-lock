@@ -1,0 +1,197 @@
+#!/usr/bin/python3
+
+import fcntl
+import os
+from pathlib import Path
+import selectors
+import struct
+import subprocess
+import time
+
+
+POWER_DEVICE = "/dev/input/by-path/platform-c440000.spmi-platform-c440000.spmi:pmic@0:pon@800:pwrkey-event"
+KEYBOARD_DEVICE = "/dev/input/by-id/usb-HUAWEI_Planck_Keyboard-event-kbd"
+TOUCH_DEVICE = "/dev/input/by-path/platform-894000.i2c-event"
+CONNECTOR_STATE = Path("/sys/class/drm/card0-eDP-1/enabled")
+BACKLIGHT = Path("/sys/class/backlight/planck-ec-backlight/brightness")
+SAVED_BRIGHTNESS = Path("/run/planck-power-key-lock-brightness")
+
+INPUT_EVENT = struct.Struct("llHHi")
+EVIOCGRAB = 0x40044590
+EV_KEY = 1
+KEY_POWER = 116
+
+
+def read_brightness():
+    return int(BACKLIGHT.read_text(encoding="ascii").strip())
+
+
+def save_brightness(value):
+    SAVED_BRIGHTNESS.write_text(f"{value}\n", encoding="ascii")
+
+
+def load_saved_brightness():
+    try:
+        value = int(SAVED_BRIGHTNESS.read_text(encoding="ascii").strip())
+        return value if value > 0 else 126
+    except (FileNotFoundError, ValueError):
+        return 126
+
+
+def set_brightness(value):
+    BACKLIGHT.write_text(f"{value}\n", encoding="ascii")
+
+
+def display_is_off():
+    return CONNECTOR_STATE.read_text(encoding="ascii").strip() == "disabled"
+
+
+def set_display_mode(mode):
+    command = [
+        "/usr/sbin/runuser",
+        "-u",
+        "planck",
+        "--",
+        "/usr/bin/env",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "/usr/bin/busctl",
+        "--user",
+        "set-property",
+        "org.gnome.Mutter.DisplayConfig",
+        "/org/gnome/Mutter/DisplayConfig",
+        "org.gnome.Mutter.DisplayConfig",
+        "PowerSaveMode",
+        "i",
+        str(mode),
+    ]
+    subprocess.run(command, check=False)
+
+
+selector = selectors.DefaultSelector()
+devices = {}
+touch = None
+screen_off = display_is_off()
+saved_brightness = load_saved_brightness()
+ignore_keyboard_until = 0.0
+
+
+def open_input(name, path):
+    if name in devices:
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        device = os.fdopen(fd, "rb", buffering=0)
+    except OSError:
+        return
+    devices[name] = device
+    selector.register(device, selectors.EVENT_READ, name)
+
+
+def close_input(name):
+    device = devices.pop(name, None)
+    if device is None:
+        return
+    selector.unregister(device)
+    device.close()
+
+
+def drain_input(name):
+    device = devices.get(name)
+    if device is None:
+        return
+    try:
+        while device.read(INPUT_EVENT.size):
+            pass
+    except BlockingIOError:
+        pass
+
+
+def block_touch():
+    global touch
+    if touch is not None:
+        return
+    try:
+        touch = open(TOUCH_DEVICE, "rb", buffering=0)
+        fcntl.ioctl(touch, EVIOCGRAB, 1)
+    except OSError as error:
+        print(f"unable to block touchscreen: {error}", flush=True)
+        if touch is not None:
+            touch.close()
+            touch = None
+
+
+def allow_touch():
+    global touch
+    if touch is None:
+        return
+    try:
+        fcntl.ioctl(touch, EVIOCGRAB, 0)
+    except OSError:
+        pass
+    touch.close()
+    touch = None
+
+
+def turn_off():
+    global ignore_keyboard_until, saved_brightness, screen_off
+    current = read_brightness()
+    if current > 0:
+        saved_brightness = current
+        save_brightness(current)
+    subprocess.run(["/usr/bin/loginctl", "lock-sessions"], check=False)
+    time.sleep(0.3)
+    drain_input("keyboard")
+    ignore_keyboard_until = time.monotonic() + 1
+    block_touch()
+    set_display_mode(3)
+    set_brightness(0)
+    screen_off = True
+    print("session locked and display off", flush=True)
+
+
+def wake():
+    global screen_off
+    set_display_mode(0)
+    set_brightness(saved_brightness)
+    allow_touch()
+    screen_off = False
+    print("display on", flush=True)
+
+
+if screen_off:
+    block_touch()
+
+while True:
+    open_input("power", POWER_DEVICE)
+    open_input("keyboard", KEYBOARD_DEVICE)
+
+    actual_screen_off = display_is_off()
+    if actual_screen_off != screen_off:
+        screen_off = actual_screen_off
+        block_touch() if screen_off else allow_touch()
+
+    for key, _ in selector.select(timeout=1):
+        if key.data == "keyboard" and time.monotonic() < ignore_keyboard_until:
+            drain_input("keyboard")
+            continue
+        try:
+            event = key.fileobj.read(INPUT_EVENT.size)
+        except BlockingIOError:
+            continue
+        if len(event) != INPUT_EVENT.size:
+            close_input(key.data)
+            continue
+
+        _, _, event_type, code, value = INPUT_EVENT.unpack(event)
+        if event_type != EV_KEY or value != 1:
+            continue
+
+        if key.data == "power" and code == KEY_POWER:
+            wake() if display_is_off() else turn_off()
+        elif (
+            key.data == "keyboard"
+            and time.monotonic() >= ignore_keyboard_until
+            and display_is_off()
+        ):
+            wake()

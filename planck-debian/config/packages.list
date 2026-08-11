@@ -46,6 +46,9 @@ ibus-gtk3
 ibus-rime
 im-config
 initramfs-tools
+e2fsprogs
+dosfstools
+parted
 iproute2
 kmod
 locales
@@ -92,6 +95,7 @@ udev
 util-linux
 wireless-regdb
 xz-utils
+zstd
 wpasupplicant
 xwayland
 yelp
