@@ -1,22 +1,37 @@
 Planck workspace notices
+Planck 工作区声明
 
 Copyright (C) 2026 Planck workspace contributors
+版权所有 (C) 2026 Planck 工作区贡献者
+
+English / 中文
 
 The repository as a whole is licensed under the GNU General Public License
 version 2 (GPL-2.0-only), see LICENSE. Individual components may carry their
 own licenses:
+本仓库整体采用 GNU 通用公共许可证第 2 版（GPL-2.0-only）授权，详见
+LICENSE 文件。个别组件可能带有自己的许可条款：
 
 1. Linux kernel patches (planck-kernel/patches/, src/): GPL-2.0, as
    derivative works of the Linux kernel.
+   Linux 内核补丁（planck-kernel/patches/、src/）：作为 Linux 内核的衍生
+   作品，适用 GPL-2.0。
 
 2. Git submodules (planck-debian/userspace/qrtr, rmtfs, tqftpserv):
    separate projects with their own licenses (BSD-3-Clause upstream);
    their license texts live in the submodule trees.
+   Git 子模块（planck-debian/userspace/qrtr、rmtfs、tqftpserv）：独立项目，
+   适用各自的上游许可（上游为 BSD-3-Clause）；许可文本位于子模块树内。
 
 3. planck-debian/firmware/: proprietary vendor firmware collected from the
    Huawei vendor recovery/FileRepository, redistributed only for this local
    hardware project. It is NOT covered by this project's GPL-2.0 license;
    check applicable vendor licensing before publishing or redistribution.
+   planck-debian/firmware/：从华为厂商 recovery/FileRepository 收集的专有
+   厂商固件，仅在本机硬件项目内再分发。该目录不受本项目 GPL-2.0 许可
+   约束；公开发布或再分发前请核实适用的厂商许可。
 
 4. GNOME Shell extension assets (planck-debian/assets/): may be derived from
    existing GPL-2.0 extension sources; check each file's headers.
+   GNOME Shell 扩展资源（planck-debian/assets/）：可能衍生自现有 GPL-2.0
+   扩展源码；请检查各文件头部标注。
