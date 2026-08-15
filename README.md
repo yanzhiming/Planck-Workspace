@@ -112,6 +112,108 @@ v6.18.2 上下文手工调整过，见 `planck-kernel/docs/`）。
 | `make image` | `planck-debian/build/planck-debian-trixie-arm64.img(.sha256)` | GPT/UEFI 可刷写镜像（大小由 `IMAGE_SIZE` 控制，默认 8G） |
 | `make package` | `...tar.zst` 及 SHA256 | rootfs 归档 |
 
+## 启动链路与 DTS
+
+### 启动链路
+
+```text
+SoC 内部 ROM → XBL（UFS 引导 LUN sdc/sdd）→ ABL/UEFI（ImageFv@LUN4）
+→ ESP：systemd-boot（\EFI\BOOT\BOOTAA64.EFI）→ 内核 Image + initramfs + DTB → rootfs
+```
+
+UFS 芯片（KIOXIA KLUEG8U1EA-B0C1，256G）暴露 6 个硬件 LUN：LUN0 用户数据
+（ESP + root）、LUN1/2 XBL 引导分区、LUN3 CDT/DDR 训练、LUN4 固件分区集、
+LUN5 modem NVRAM。只操作 LUN0，其余为厂商固件分区。
+
+### DTS 启动树
+
+设备树：`arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts`
+（基于 `sdm845.dtsi` + `sdm845-wcd9340.dtsi` + `pm8998.dtsi`）。关键节点：
+
+| 子系统 | 节点 | 说明 |
+| --- | --- | --- |
+| 存储 | `ufs_mem_hc` / `ufs_mem_phy` | 内置 UFS（4K 扇区，内核内置驱动） |
+| SD 卡 | `sdhc_2` | microSD 插槽 |
+| 显示 | `mdss`/DPU、`mdss_dsi0` + `sn65dsi86` 桥 + eDP 面板（P120ZDG-BF1 2160x1440@60）、`mdss_dp`（USB-C DP） | 驱动为模块 |
+| 输入 | HID-over-I2C 触摸屏/手写笔（27C6:0118）、键盘/触摸板 | 覆盖触摸、笔、键盘 |
+| EC/电源 | `huawei-planck-ec`（I2C 0x76）、`huawei-planck-battery`、pm8998 pwrkey/resin/rtc | 电池、按键、UCSI 联动 |
+| 摄像头 | `gc5025`（前摄）、`s5k3l6xx`（后摄）、`cn3927e` VCM、camss/cci | 新增驱动（本移植） |
+| 无线 | `ath10k` WCN3990（18800000.wifi）、btqca WCN3990 蓝牙（ttyHS1） | WiFi 5G + BT |
+| 基带 | `mss_pil`（MPSS）+ modem NVRAM | 依赖 rmtfs 提供校准数据 |
+| 音频 | `wcd9340` codec + q6afe/q6asm/q6routing + `wsa881x` 扬声器 | ADSP 音频 |
+| 高速 | `usb_1`/`usb_2` + DWC3 + QMP PHY + UCSI（华为 EC） | Type-C 数据/DP |
+| DSP | `adsp_pas` / `cdsp_pas` / `slpi_pas` | ADSP/CDSP/SLPI remoteproc |
+
+### 配置片段
+
+```text
+config/planck-minimal.config   构建时的裁剪片段（defconfig 合并此片段）
+config/planck_defconfig        已生成配置的完整快照（参考用）
+```
+
+## 内核配置
+
+构建方式：arm64 `defconfig` → `merge_config.sh -m` 合并 `planck-minimal.config`
+→ `olddefconfig` → `Image`/modules/DTB。关键配置（`build/kernel/.config`）：
+
+| 类别 | 配置 | 说明 |
+| --- | --- | --- |
+| 存储 | `SCSI_UFSHCD=y` `SCSI_UFS_QCOM=y` `PHY_QCOM_QMP_UFS=y` | UFS 全内置，root 挂载不依赖 initramfs 模块 |
+| 显示 | `DRM_MSM=m`（DPU/DP/DSI）、`DRM_TI_SN65DSI86=m`、`DRM_PANEL_EDP=m` | 桌面显示为模块加载 |
+| 电源/安全 | `QCOM_PDC=m`（initramfs 预载，防 UFS 启动死锁）、`QCOM_SCM=y`、`QCOM_QSEECOM=y` | 见「已知问题」 |
+| 无线 | `ATH10K_SNOC=m`（WCN3990）、`BT_QCA=m`、`QRTR=m` | WiFi/BT/QRTR |
+| 音频 | `SND_SOC_SDM845=m` + QDSP6 全套（AFE/ASM/ADM/ROUTING）、`SND_SOC_WCD934X=m`、`SND_SOC_WSA881X=m` | ADSP 音频栈 |
+| remoteproc | `QCOM_Q6V5_ADSP=m`、`QCOM_Q6V5_MSS=m`、`QCOM_RMTFS_MEM=m` | DSP/基带 |
+| USB | `USB_DWC3_QCOM=y`、`TYPEC_UCSI=m` | Type-C 数据/PD |
+| 看门狗 | `QCOM_WDT=m` | /dev/watchdog |
+
+已知配置限制：`BT_RFCOMM` 未启用，蓝牙 HFP 免提不可用（基础蓝牙正常）。
+
+产物：`planck-kernel/build/artifacts/`（`Image`、`sdm850-huawei-matebook-e-2019.dtb`、
+`modules/`、`config-<release>`、`Module.symvers`、`kernel.release`）。
+
+## rootfs 预装与配置
+
+Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay 定制。
+
+### 系统与桌面
+
+- **桌面**：GNOME Shell + gdm3 + 全套 GNOME 应用（文件、设置、计算器、日历、
+  天气、联系人、日志、磁盘、截屏、系统监视器等）
+- **默认应用**：GNOME Web（Bing 搜索）、Rhythmbox（音频）、Showtime（视频）、
+  Papers（PDF）、GDebi、Extension Manager、Power Profiles Daemon、家长控制
+  （malcontent + GUI）
+- **输入法**：ibus-rime（中文），Noto CJK 字体
+- **用户**：`planck`/`planck`（sudo），`zh_CN.UTF-8` locale，`Asia/Shanghai` 时区
+- **网络**：NetworkManager + ModemManager + BlueZ + wpasupplicant + openssh-server
+
+### 用户空间组件与系统服务
+
+- 交叉编译组件：`qrtr`（libqrtr）、`tqftpserv`（QRTR tftp）、`rmtfs`（modem 分区
+  服务，含 Planck OEM FSG 覆盖补丁）
+- systemd 服务：`rmtfs-dir`、`planck-rmtfs-storage`、`tqftpserv`、
+  `planck-network-mac`（每机随机 WiFi MAC）、`planck-power-key-lock`、
+  `planck-modem-report`、`planck-swap`（4G swapfile）、`planck-flatpak-flathub`、
+  蓝牙延迟启动（等 ttyHS1 就绪）
+- 电源策略：suspend/hibernate 禁用，合盖忽略，电源键短按锁屏（`services/logind/`、
+  `services/systemd/sleep.conf.d/`）
+
+### 固件与 initramfs
+
+- 固件：ath10k WCN3990、`qcom/sdm850/HUAWEI/AL09/`（ADSP/CDSP/MPSS/GPU a630、
+  ACDB 音频校准）、出厂 modem NV（factory-modem）
+- initramfs hooks（`services/initramfs-tools/hooks/`）：`planck-firmware`（GPU
+  固件 a630_gmu/sqe、qcdxkmsuc850）、`planck-pdc`（qcom-pdc 预载，UFS 启动死锁修复）
+
+### 定制配置
+
+- dconf：输入源、默认壁纸（HUAWEI）、GNOME Web Bing、Shell 布局与扩展
+  （`services/dconf/db/local.d/`）
+- ALSA UCM2：`usr/share/alsa/ucm2/Qualcomm/sdm850/`（HUAWEI-PAK_AL09）
+- udev：rmtfs 分区规则（`services/udev/rules.d/99-planck-rmtfs.rules`）
+- 其余：modules-load.d、journald 调试、logind、SSH、flatpak Flathub、GJS OSK
+  虚拟键盘扩展（`assets/gnome-shell-extensions/gjsosk-planck/`）
+
 ## 快速使用
 
 ```bash
