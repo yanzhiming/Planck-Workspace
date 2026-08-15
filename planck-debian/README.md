@@ -81,5 +81,12 @@ sudo planck-debian/scripts/planck-install \
 已挂载的当前系统盘。脚本会显示目标盘信息并要求再次输入完整设备名确认；写入会清除
 目标盘全部数据。写入完成后关机，拔出安装介质，再从目标盘启动。
 
+
 内部 UFS 启动异常的分层测试、日志采集和回滚步骤见
 [`docs/内部UFS启动测试.md`](docs/内部UFS启动测试.md)。
+
+> **已知问题**：内部 UFS 启动黑屏已定位并修复（initramfs 缺少 `qcom-pdc` 导致
+> PDC → pinctrl → UFS → rootfs 环形依赖），由
+> `services/initramfs-tools/hooks/planck-pdc` 自动修复，详见
+> [`docs/编译部署流程.md`](docs/编译部署流程.md) 第 7 节。
+

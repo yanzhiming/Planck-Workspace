@@ -223,3 +223,72 @@ sudo sync
 ```
 
 任何测试失败后都应先恢复可启动 USB，再继续修改内部 UFS。
+
+## 12. 根因与修复记录（2026-08）
+
+### 结论
+
+问题已定位并修复：initramfs 缺少 `qcom-pdc` 模块，形成 PDC → pinctrl → UFS →
+rootfs 环形依赖，内部 root 永远无法挂载。修复后测试矩阵 B（内部 ESP → 内部
+rootfs）已通过，内部 UFS 可直接启动到图形界面。
+
+### 根因
+
+SDM845 的 TLMM pinctrl 节点带 `wakeup-parent = <&pdc_intc>`，探测时若 PDC
+irqdomain 未注册会返回 `-EPROBE_DEFER`（`drivers/pinctrl/qcom/pinctrl-msm.c`）。
+`qcom-pdc` 是模块（`CONFIG_QCOM_PDC=m`），且不在 initramfs 中，只能等 rootfs
+挂载后由 systemd 加载。当 root 位于 UFS 时形成循环：
+
+```text
+initramfs 等待 UFS root
+  └─ ufshcd 探测被延迟（supplier 3400000.pinctrl not ready）
+      └─ pinctrl 探测被延迟（PDC irqdomain 未注册）
+          └─ qcom-pdc 是模块，需要 rootfs 才能加载
+```
+
+USB 启动不受影响：root 在 USB 上，systemd 先启动并加载 `qcom-pdc`，UFS 直到
+开机约 29.5 s 才出现（`scsi host1: ufshcd`），因此从 USB 启动时无法复现。
+
+### 日志特征
+
+- 内部 rootfs `var/log/journal` 为空 → 失败发生在 root 挂载之前。
+- `dmesg` 特征：
+
+  ```text
+  platform 1d84000.ufshc: deferred probe pending: platform: supplier 3400000.pinctrl not ready
+  platform 3400000.pinctrl: deferred probe pending: (reason unknown)
+  ```
+
+- UFS 出现时间：修复前约 29.5 s，修复后约 2.6 s。
+
+### 修复
+
+`services/initramfs-tools/hooks/planck-pdc` 通过 `manual_add_modules` 将
+`qcom-pdc` 和 `reset_qcom_pdc` 打入 initramfs（`install-overlay.sh` 已注册该
+hook），构建期自动生效。对已部署系统手工修复：
+
+```bash
+# 在设备上（arm64 原生，无需 QEMU）
+sudo mount /dev/sdb2 /mnt/r2
+printf '\nqcom-pdc\nreset_qcom_pdc\n' >> /mnt/r2/etc/initramfs-tools/modules
+for d in proc sys dev; do sudo mount --bind /$d /mnt/r2/$d; done
+sudo chroot /mnt/r2 update-initramfs -c -k "$(cat /mnt/r2/boot/kernel.release)"
+for d in proc sys dev; do sudo umount /mnt/r2/$d; done
+sudo mount /dev/sdb1 /mnt/e2
+sudo cp /mnt/r2/boot/initrd.img-* /mnt/e2/EFI/Linux/
+sudo umount /mnt/e2 /mnt/r2
+```
+
+### 验证结果
+
+- UFS：`scsi host0: ufshcd` @ 2.8 s。
+- 启动到图形界面约 46 s（固件 6.9 + loader 2.4 + 内核 8.6 + 用户空间 28.3）。
+- `systemctl --failed`：0 个失败单元。
+
+### 附带发现
+
+- 本机固件未声明 `SetVariable` 运行时支持，内核将 efivarfs 强制只读，无法从
+  Linux 创建或清理 UEFI NVRAM 启动项。启动依赖固件自动创建的启动项或
+  fallback 路径 `\EFI\BOOT\BOOTAA64.EFI`（内部 ESP 已就位）。
+- systemd-boot `loader.conf` 的 `timeout` 建议保持 ≥ 3 s（设备上已设为 5），
+  便于首启观察启动项。
