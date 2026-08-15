@@ -1,0 +1,25 @@
+#!/bin/sh
+
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Planck boot deadlock fix: the SDM845 TLMM pinctrl defers its probe
+# until the PDC irqchip (wakeup-parent) is registered. The PDC driver
+# is a module, and when root lives on UFS the initramfs would wait for
+# the UFS device forever (UFS -> pinctrl -> PDC -> rootfs -> UFS).
+# Load both PDC modules from the initramfs to break the cycle.
+
+set -e
+
+PREREQ=""
+prereqs()
+{
+	echo "$PREREQ"
+}
+
+case ${1:-} in
+	prereqs) prereqs; exit 0 ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+manual_add_modules qcom-pdc reset_qcom_pdc

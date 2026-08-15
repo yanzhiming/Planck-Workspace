@@ -145,6 +145,8 @@ install -m 0644 "$SERVICES_DIR/NetworkManager/10-planck-mac.conf" \
 	"$rootfs/etc/NetworkManager/conf.d/10-planck-mac.conf"
 install -m 0755 "$SERVICES_DIR/initramfs-tools/hooks/planck-firmware" \
 	"$rootfs/etc/initramfs-tools/hooks/planck-firmware"
+install -m 0755 "$SERVICES_DIR/initramfs-tools/hooks/planck-pdc" \
+	"$rootfs/etc/initramfs-tools/hooks/planck-pdc"
 install -m 0755 "$SERVICES_DIR/planck-modem-report" \
 	"$rootfs/usr/libexec/planck-modem-report"
 install -m 0644 "$SERVICES_DIR/planck-modem-report.service" \
