@@ -1,179 +1,95 @@
 # Chinese (Simplified) translation for display-rotate.
-
 # Copyright (C) 2026 Djinn Alexio
-
 # This file is distributed under the same license as the display-rotate package.
-
 # Planck, 2026.
-
 #
-
 msgid ""
-
 msgstr ""
-
 "Project-Id-Version: display-rotate 2.1.1\n"
-
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/DjinnAlexio/display-rotate/-/"
-
 "issues\n"
-
 "POT-Creation-Date: 2026-07-08 09:13+0100\n"
-
 "PO-Revision-Date: 2026-08-16 21:50+0800\n"
-
 "Last-Translator: Planck\n"
-
 "Language-Team: Chinese (Simplified) <zh@li.org>\n"
-
 "Language: zh_CN\n"
-
 "MIME-Version: 1.0\n"
-
 "Content-Type: text/plain; charset=UTF-8\n"
-
 "Content-Transfer-Encoding: 8bit\n"
-
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-
+#: src/extension.js:268
+msgid "Rotate Counter-Clockwise"
+msgstr "逆时针旋转"
 
 #: src/prefs.js:49
 msgid "Rotation may not work properly if monitors are not all the same size."
 msgstr "若各显示器尺寸不一致，旋转可能无法正常工作。"
 
-
 #: src/prefs.js:58
 msgid "Panel Buttons"
 msgstr "面板按钮"
 
-
 #: src/prefs.js:66
-msgid "Clockwise"
-msgstr "顺时针"
-
-
-#: src/prefs.js:75
 msgid "Counter-Clockwise"
 msgstr "逆时针"
-
-
-#: src/prefs.js:81
-msgid "Keyboard Shortcuts"
-msgstr "键盘快捷键"
-
-
-#: src/prefs.js:87 src/extension.js:268
-msgid "Rotate Clockwise"
-msgstr "顺时针旋转"
-
-
-#: src/prefs.js:94 src/extension.js:291
-msgid "Rotate Counter-Clockwise"
-msgstr "逆时针旋转"
-
 
 #: src/prefs.js:100
 msgid "Behavior"
 msgstr "行为"
 
-
-#: src/prefs.js:104
+#: src/prefs.js:103
 msgid "Remember Orientation"
 msgstr "记住方向"
 
-
-#: src/prefs.js:105
+#: src/prefs.js:104
 msgid "Keep the last orientation across sessions and reboots"
 msgstr "在会话和重启之间保持上次的方向"
 
-
-#: src/prefs.js:117
+#: src/prefs.js:116
 msgid "About"
 msgstr "关于"
 
-
-#: src/prefsModules/about.js:52
+#: src/prefs.js:120
 msgid "About Display Rotate"
-msgstr "关于 Display Rotate"
+msgstr "关于屏幕旋转"
 
-
-#: src/prefsModules/about.js:76
-msgid "translator_credits"
-msgstr "Planck 团队"
-
-
-#: src/prefsModules/about.js:82
+#: src/prefsModules/about.js:42
 msgid "Extension Page"
 msgstr "扩展主页"
 
-
-#: src/prefsModules/about.js:85
+#: src/prefsModules/about.js:43
 msgid "Donate"
 msgstr "捐赠"
 
-
-#: src/prefsModules/about.js:87
+#: src/prefsModules/about.js:46
 msgid "Forked from"
 msgstr "分叉自"
 
-
-#: src/prefsModules/prefsWidgets.js:22
-msgid "Show Button"
-msgstr "显示按钮"
-
-
-#: src/prefsModules/prefsWidgets.js:23
-msgid "Show this button on the panel"
-msgstr "在面板上显示此按钮"
-
-
-#: src/prefsModules/prefsWidgets.js:31
+#: src/prefsModules/prefsWidgets.js:29
 msgid "Left"
 msgstr "左"
 
-
-#: src/prefsModules/prefsWidgets.js:31
+#: src/prefsModules/prefsWidgets.js:30
 msgid "Center"
 msgstr "中"
-
 
 #: src/prefsModules/prefsWidgets.js:31
 msgid "Right"
 msgstr "右"
 
-
-#: src/prefsModules/prefsWidgets.js:35
+#: src/prefsModules/prefsWidgets.js:34
 msgid "Position"
 msgstr "位置"
 
-
-#: src/prefsModules/prefsWidgets.js:36
+#: src/prefsModules/prefsWidgets.js:35
 msgid "Where this button appears on the panel"
 msgstr "此按钮在面板上的位置"
-
 
 #: src/prefsModules/prefsWidgets.js:48
 msgid "Order"
 msgstr "顺序"
 
-
 #: src/prefsModules/prefsWidgets.js:49
 msgid "Position among other items in the same panel section"
 msgstr "同一面板区段内其他项目中的位置"
-
-
-#: src/prefsModules/prefsWidgets.js:81 src/prefsModules/prefsWidgets.js:128
-msgid "Set shortcut"
-msgstr "设置快捷键"
-
-
-#: src/prefsModules/prefsWidgets.js:87
-msgid "New shortcut…"
-msgstr "新快捷键…"
-
-
-#: src/prefsModules/prefsWidgets.js:129
-msgid "Press Esc to cancel or Backspace to disable the keyboard shortcut"
-msgstr "按 Esc 取消，按 Backspace 禁用该键盘快捷键"
-

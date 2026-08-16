@@ -17,32 +17,7 @@
 
   <schema id='org.gnome.shell.extensions.display-rotate' path='/org/gnome/shell/extensions/display-rotate/'>
 
-    <!-- Buttons Settings -->
-
-    <key name='cw-button-enabled' type='b'>
-      <default>false</default>
-      <summary>Enabled state of the clockwise button</summary>
-      <description>Indicates whether the clockwise button is displayed on the panel.</description>
-    </key>
-
-    <key name='cw-button-position' enum='org.gnome.shell.extensions.display-rotate.button-position'>
-      <default>'right'</default>
-      <summary>Panel position of the clockwise button</summary>
-      <description>Specifies the position of the clockwise button on the panel: 'left', 'center', or 'right'.</description>
-    </key>
-
-    <key name='cw-button-index' type='i'>
-      <default>4</default>
-      <range min='-1' max='100'/>
-      <summary>Index of the clockwise button in its panel section</summary>
-      <description>Specifies the order priority of the clockwise button within its panel section (-1 places it at the rightmost).</description>
-    </key>
-
-    <key name='ccw-button-enabled' type='b'>
-      <default>true</default>
-      <summary>Enabled state of the counter-clockwise button</summary>
-      <description>Indicates whether the counter-clockwise button is displayed on the panel.</description>
-    </key>
+    <!-- Button Settings -->
 
     <key name='ccw-button-position' enum='org.gnome.shell.extensions.display-rotate.button-position'>
       <default>'right'</default>
@@ -55,20 +30,6 @@
       <range min='-1' max='100'/>
       <summary>Index of the counter-clockwise button in its panel section</summary>
       <description>Specifies the order priority of the counter-clockwise button within its panel section (-1 places it at the rightmost).</description>
-    </key>
-
-    <!-- Shortcuts Settings -->
-
-    <key name='clockwise-keybinding' type='as'>
-      <default><![CDATA[['']]]></default>
-      <summary>Keyboard shortcut for rotating the display clockwise</summary>
-      <description>Sets the keyboard shortcut that rotates the display clockwise.</description>
-    </key>
-
-    <key name='counter-clockwise-keybinding' type='as'>
-      <default><![CDATA[['']]]></default>
-      <summary>Keyboard shortcut for rotating the display counter-clockwise</summary>
-      <description>Sets the keyboard shortcut that rotates the display counter-clockwise.</description>
     </key>
 
     <!-- Behavior Settings -->

@@ -14,7 +14,7 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {DisplayRotateAboutRow} from './prefsModules/about.js';
-import {DisplayRotateButtonRow, DisplayRotateKeybindingRow} from './prefsModules/prefsWidgets.js';
+import {DisplayRotateButtonRow} from './prefsModules/prefsWidgets.js';
 //#endregion
 
 /**
@@ -58,42 +58,13 @@ export default class DisplayRotatePreferences extends ExtensionPreferences {
         const panelGroup = new Adw.PreferencesGroup({title: _('Panel Buttons')});
         mainPage.add(panelGroup);
 
-        const buttonRowCW = new DisplayRotateButtonRow(
-            window._settings,
-            'cw-button-enabled',
-            'cw-button-position',
-            'cw-button-index',
-            _('Clockwise')
-        );
-        panelGroup.add(buttonRowCW);
-
         const buttonRowCCW = new DisplayRotateButtonRow(
             window._settings,
-            'ccw-button-enabled',
             'ccw-button-position',
             'ccw-button-index',
             _('Counter-Clockwise')
         );
         panelGroup.add(buttonRowCCW);
-        //#endregion
-
-        //#region Shortcut group
-        const shortcutGroup = new Adw.PreferencesGroup({title: _('Keyboard Shortcuts')});
-        mainPage.add(shortcutGroup);
-
-        const clockwiseShortcutRow = new DisplayRotateKeybindingRow(
-            window._settings,
-            'clockwise-keybinding',
-            _('Rotate Clockwise')
-        );
-        shortcutGroup.add(clockwiseShortcutRow);
-
-        const counterClockwiseShortcutRow = new DisplayRotateKeybindingRow(
-            window._settings,
-            'counter-clockwise-keybinding',
-            _('Rotate Counter-Clockwise')
-        );
-        shortcutGroup.add(counterClockwiseShortcutRow);
         //#endregion
 
         //#region Behavior group

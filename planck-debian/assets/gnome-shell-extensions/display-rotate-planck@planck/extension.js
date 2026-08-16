@@ -180,37 +180,11 @@ export default class DisplayRotateExtension extends Extension {
             this.#fetchMonitorState.bind(this)
         );
 
-        // Connect keyboard shortcuts
-        Main.wm.addKeybinding(
-            'counter-clockwise-keybinding',
-            this.#settings,
-            Meta.KeyBindingFlags.NONE,
-            Shell.ActionMode.ALL,
-            () => {
-                this.#rotateAllMonitors(ROTATION_DIRECTION.COUNTER_CLOCKWISE);
-                this.#applyCurrentMonitorConfig();
-            }
-        );
-        Main.wm.addKeybinding(
-            'clockwise-keybinding',
-            this.#settings,
-            Meta.KeyBindingFlags.NONE,
-            Shell.ActionMode.ALL,
-            () => {
-                this.#rotateAllMonitors(ROTATION_DIRECTION.CLOCKWISE);
-                this.#applyCurrentMonitorConfig();
-            }
-        );
-
         // Add panel buttons
         this.#buttons = this.#buildButtons();
 
         // Connect panel button settings
         [
-            'cw-button-enabled',
-            'cw-button-position',
-            'cw-button-index',
-            'ccw-button-enabled',
             'ccw-button-position',
             'ccw-button-index',
         ].forEach((key) =>
@@ -233,10 +207,6 @@ export default class DisplayRotateExtension extends Extension {
     disable() {
         // Bump the token so that a reply from the proxy that arrives after disable() is ignored
         this.#fetchToken++;
-
-        // Disconnect keyboard shortcuts
-        Main.wm.removeKeybinding('clockwise-keybinding');
-        Main.wm.removeKeybinding('counter-clockwise-keybinding');
 
         // Disconnect panel button settings
         this.#settings.disconnectObject(this);
@@ -261,76 +231,38 @@ export default class DisplayRotateExtension extends Extension {
 
     //#region Buttons method
     #buildButtons() {
-        let buttonCW = null;
-        let buttonCCW = null;
+        const buttonCCW = new PanelMenu.Button(0, _('Rotate Counter-Clockwise'), true);
+        buttonCCW.style_class = 'panel-button';
+        buttonCCW.add_child(new St.Icon({
+            icon_name: 'object-rotate-left-symbolic',
+            style_class: 'system-status-icon',
+        }));
 
-        if (this.#settings.get_boolean('cw-button-enabled')) {
-            buttonCW = new PanelMenu.Button(0, _('Rotate Clockwise'), true);
-            buttonCW.style_class = 'panel-button';
-            buttonCW.add_child(new St.Icon({
-                icon_name: 'object-rotate-right-symbolic',
-                style_class: 'system-status-icon',
-            }));
+        buttonCCW.connectObject(
+            'button-press-event',
+            (actor, event) => {
+                if (event.get_button() !== Clutter.BUTTON_PRIMARY)
+                    return Clutter.EVENT_PROPAGATE;
 
-            buttonCW.connectObject(
-                'button-press-event',
-                (actor, event) => {
-                    if (event.get_button() !== Clutter.BUTTON_PRIMARY)
-                        return Clutter.EVENT_PROPAGATE;
+                return this.#onButtonActivated(ROTATION_DIRECTION.COUNTER_CLOCKWISE);
+            },
+            'touch-event',
+            (actor, event) => {
+                if (event.type() !== Clutter.EventType.TOUCH_END)
+                    return Clutter.EVENT_PROPAGATE;
 
-                    return this.#onButtonActivated(ROTATION_DIRECTION.CLOCKWISE);
-                },
-                'touch-event',
-                (actor, event) => {
-                    if (event.type() !== Clutter.EventType.TOUCH_END)
-                        return Clutter.EVENT_PROPAGATE;
+                return this.#onButtonActivated(ROTATION_DIRECTION.COUNTER_CLOCKWISE);
+            },
+            this);
 
-                    return this.#onButtonActivated(ROTATION_DIRECTION.CLOCKWISE);
-                },
-                this);
+        Main.panel.addToStatusArea(
+            `${this.metadata['gettext-domain']}-ccw`,
+            buttonCCW,
+            this.#settings.get_int('ccw-button-index'),
+            this.#settings.get_string('ccw-button-position')
+        );
 
-            Main.panel.addToStatusArea(
-                `${this.metadata['gettext-domain']}-cw`,
-                buttonCW,
-                this.#settings.get_int('cw-button-index'),
-                this.#settings.get_string('cw-button-position')
-            );
-        }
-
-        if (this.#settings.get_boolean('ccw-button-enabled')) {
-            buttonCCW = new PanelMenu.Button(0, _('Rotate Counter-Clockwise'), true);
-            buttonCCW.style_class = 'panel-button';
-            buttonCCW.add_child(new St.Icon({
-                icon_name: 'object-rotate-left-symbolic',
-                style_class: 'system-status-icon',
-            }));
-
-            buttonCCW.connectObject(
-                'button-press-event',
-                (actor, event) => {
-                    if (event.get_button() !== Clutter.BUTTON_PRIMARY)
-                        return Clutter.EVENT_PROPAGATE;
-
-                    return this.#onButtonActivated(ROTATION_DIRECTION.COUNTER_CLOCKWISE);
-                },
-                'touch-event',
-                (actor, event) => {
-                    if (event.type() !== Clutter.EventType.TOUCH_END)
-                        return Clutter.EVENT_PROPAGATE;
-
-                    return this.#onButtonActivated(ROTATION_DIRECTION.COUNTER_CLOCKWISE);
-                },
-                this);
-
-            Main.panel.addToStatusArea(
-                `${this.metadata['gettext-domain']}-ccw`,
-                buttonCCW,
-                this.#settings.get_int('ccw-button-index'),
-                this.#settings.get_string('ccw-button-position')
-            );
-        }
-
-        return [buttonCW, buttonCCW];
+        return [buttonCCW];
     }
 
     #onButtonActivated(direction) {
