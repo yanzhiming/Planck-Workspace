@@ -28,8 +28,6 @@ install -d "$rootfs/usr/lib/firmware" "$rootfs/usr/bin" \
 
 install -d "$rootfs/usr/share/backgrounds/HUAWEI"
 install -D -m 0755 "$PROJECT_DIR/scripts/planck-install" "$rootfs/usr/local/sbin/planck-install"
-install -D -m 0755 "$SERVICES_DIR/planck-power-key-lock" \
-	"$rootfs/usr/libexec/planck-power-key-lock"
 install -D -m 0755 "$PROJECT_DIR/scripts/planck-network-mac" \
 	"$rootfs/usr/libexec/planck-network-mac"
 install -D -m 0755 "$PROJECT_DIR/scripts/planck-swap" \

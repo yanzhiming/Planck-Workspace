@@ -192,7 +192,7 @@ Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay
 - 交叉编译组件：`qrtr`（libqrtr）、`tqftpserv`（QRTR tftp）、`rmtfs`（modem 分区
   服务，含 Planck OEM FSG 覆盖补丁）
 - systemd 服务：`rmtfs-dir`、`planck-rmtfs-storage`、`tqftpserv`、
-  `planck-network-mac`（每机随机 WiFi MAC）、`planck-power-key-lock`、
+  `planck-network-mac`（每机随机 WiFi MAC）、
   `planck-modem-report`、`planck-swap`（4G swapfile）、`planck-flatpak-flathub`、
   蓝牙延迟启动（等 ttyHS1 就绪）
 - 电源策略：suspend/hibernate 禁用，合盖忽略，电源键短按锁屏（`services/logind/`、
