@@ -886,6 +886,10 @@ class Keyboard extends Dialog {
             text: label,
             style_class: 'key-preview',
         })
+        if (this.lightOrDark())
+            preview.add_style_class_name('inverted')
+        else
+            preview.add_style_class_name('regular')
         preview.set_size(keyW, keyH)
         preview.set_position(keyX, previewY)
         Main.uiGroup.add_child(preview)
@@ -1528,13 +1532,15 @@ class Keyboard extends Dialog {
                 } else {
                     item.key_pressed = true;
                     item.button_pressed = setTimeout(() => {
-                        releaseEv()
+                        releaseEv(true)
                     }, 1000);
                 }
             }
-            let releaseEv = () => {
-                item.remove_style_pseudo_class("pressed")
-                this.destroyKeyPreview()
+            let releaseEv = (keepPressState) => {
+                if (!keepPressState) {
+                    item.remove_style_pseudo_class("pressed")
+                    this.destroyKeyPreview()
+                }
                 if (item.button_pressed !== null) {
                     clearTimeout(item.button_pressed)
                     item.button_pressed == null
@@ -1560,7 +1566,7 @@ class Keyboard extends Dialog {
             }
             item.clear_actions();
             item.connect("button-press-event", () => pressEv("mouse"))
-            item.connect("button-release-event", releaseEv)
+            item.connect("button-release-event", () => releaseEv())
             item.connect("touch-event", () => {
                 if (Clutter.get_current_event().type() == Clutter.EventType.TOUCH_BEGIN) {
                     pressEv("touch")
@@ -1589,6 +1595,7 @@ class Keyboard extends Dialog {
         return hsp > 127.5
     }
     releaseAllKeys() {
+        this.destroyKeyPreview()
         this.keys.forEach(item => {
             item.key_pressed = false;
             if (item.button_pressed !== null) {
