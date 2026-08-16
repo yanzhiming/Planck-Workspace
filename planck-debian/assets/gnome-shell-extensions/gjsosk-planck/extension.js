@@ -1435,7 +1435,6 @@ class Keyboard extends Dialog {
             let pressEv = (evType) => {
                 this.box.set_child_at_index(item, this.box.get_children().length - 1);
                 item.space_motion_handler = null
-                item.set_scale(1.2, 1.2)
                 item.add_style_pseudo_class("pressed")
                 let player = global.display.get_sound_player();
                 if (this.settings.get_boolean("play-sound")) {
@@ -1506,13 +1505,6 @@ class Keyboard extends Dialog {
             }
             let releaseEv = () => {
                 item.remove_style_pseudo_class("pressed")
-                item.ease({
-                    scale_x: 1,
-                    scale_y: 1,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => { item.set_scale(1, 1); }
-                })
                 if (item.button_pressed !== null) {
                     clearTimeout(item.button_pressed)
                     item.button_pressed == null
