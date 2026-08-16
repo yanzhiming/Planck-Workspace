@@ -882,19 +882,31 @@ class Keyboard extends Dialog {
         let previewY = keyY - keyH - gap
         if (previewY < 0)
             previewY = keyY + keyH + gap
-        const preview = new St.Label({
-            text: label,
+        const fontPx = this.settings.get_int('font-size-px') + 4
+        const bgR = Math.round(this.settings.get_double('background-r' + this.settings.scheme) * 0.8 + 51)
+        const bgG = Math.round(this.settings.get_double('background-g' + this.settings.scheme) * 0.8 + 51)
+        const bgB = Math.round(this.settings.get_double('background-b' + this.settings.scheme) * 0.8 + 51)
+        const box = new St.BoxLayout({
             style_class: 'key-preview',
         })
-        if (this.lightOrDark())
-            preview.add_style_class_name('inverted')
-        else
-            preview.add_style_class_name('regular')
-        preview.set_style('font-size: ' + this.settings.get_int('font-size-px') + 'px;')
-        preview.set_size(keyW, keyH)
-        preview.set_position(keyX, previewY)
-        Main.uiGroup.add_child(preview)
-        item.keyPreview = preview
+        box.set_style('background-color: rgb(' + bgR + ',' + bgG + ',' + bgB + ');')
+        const preview = new St.Label({
+            text: label,
+            x_expand: true,
+            y_expand: true,
+        })
+        preview.set_style(
+            'font-size: ' + fontPx + 'px; ' +
+            'color: white; ' +
+            'font-weight: bold; ' +
+            'text-align: center;'
+        )
+        preview.y_align = Clutter.ActorAlign.CENTER
+        box.add_child(preview)
+        box.set_size(keyW, keyH)
+        box.set_position(keyX, previewY)
+        global.stage.add_child(box)
+        item.keyPreview = box
     }
 
     destroyKeyPreview(item) {
@@ -1470,7 +1482,11 @@ class Keyboard extends Dialog {
                 this.box.set_child_at_index(item, this.box.get_children().length - 1);
                 item.space_motion_handler = null
                 item.add_style_pseudo_class("pressed")
-                this.showKeyPreview(item)
+                try {
+                    this.showKeyPreview(item)
+                } catch (e) {
+                    console.log('gjsosk preview error: ' + e)
+                }
                 let player = global.display.get_sound_player();
                 if (this.settings.get_boolean("play-sound")) {
                     if (this.settings.get_string("sound-file") != "") {
@@ -1570,9 +1586,10 @@ class Keyboard extends Dialog {
             item.connect("button-press-event", () => pressEv("mouse"))
             item.connect("button-release-event", () => releaseEv())
             item.connect("touch-event", () => {
-                if (Clutter.get_current_event().type() == Clutter.EventType.TOUCH_BEGIN) {
+                let evType = Clutter.get_current_event().type()
+                if (evType == Clutter.EventType.TOUCH_BEGIN) {
                     pressEv("touch")
-                } else if (Clutter.get_current_event().type() == Clutter.EventType.TOUCH_END || Clutter.get_current_event().type() == Clutter.EventType.TOUCH_CANCEL) {
+                } else if (evType == Clutter.EventType.TOUCH_END || evType == Clutter.EventType.TOUCH_CANCEL) {
                     releaseEv()
                 }
             })
