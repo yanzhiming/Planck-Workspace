@@ -34,6 +34,8 @@ gnome-system-monitor
 gnome-text-editor
 gnome-weather
 gsettings-desktop-schemas
+gstreamer1.0-libav
+gstreamer1.0-tools
 adwaita-icon-theme
 alsa-ucm-conf
 alsa-utils

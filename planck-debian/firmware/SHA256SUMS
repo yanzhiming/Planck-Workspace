@@ -178,3 +178,5 @@ d1ca5e4a5b2879f5eda3e1780ab2184476417002a53dd6c24ba9f23390b0160f  firmware/qcom/
 41bce77977414f690cafe9df5781eeb84b09c1c73abd8a0fa8c5853dcba25b58  firmware/qcom/sdm850/HUAWEI/AL09/modem_pr/mcfg/configs/mcfg_sw/mbn_sw.txt
 6d9253c77102b31922934632836b839c0e2234126fe6c295e0c04e831ce5a847  firmware/qcom/sdm850/HUAWEI/AL09/modem_pr/mcfg/configs/mcfg_sw/oem_sw.txt
 2150973187bcf5d3a0b41677ef609a0b344178c9f4aa124b4f9647ceee7237dc  firmware/qcom/sdm850/HUAWEI/AL09/qdsp6m.qdb
+41e845975cbb3af503ba262d81a31ca88d03cf9eecdc7b2331bc697951743df6  firmware/qcom/venus-5.2/venus.mbn
+f0db557f5f929306ca908263c4f80c1d87adc8d415bca62bd6aa6a23016d1985  firmware/qcom/venus-5.2/venus.mdt
