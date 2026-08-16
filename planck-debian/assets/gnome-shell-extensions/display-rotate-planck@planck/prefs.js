@@ -13,7 +13,6 @@ import {
     gettext as _,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {DisplayRotateAboutRow} from './prefsModules/about.js';
 import {DisplayRotateButtonRow} from './prefsModules/prefsWidgets.js';
 //#endregion
 
@@ -82,14 +81,6 @@ export default class DisplayRotatePreferences extends ExtensionPreferences {
             Gio.SettingsBindFlags.DEFAULT
         );
         behaviorGroup.add(durationRow);
-        //#endregion
-
-        //#region About group
-        const aboutGroup = new Adw.PreferencesGroup({title: _('About')});
-        mainPage.add(aboutGroup);
-
-        const aboutRow = new DisplayRotateAboutRow(this.metadata);
-        aboutGroup.add(aboutRow);
         //#endregion
     }
 }

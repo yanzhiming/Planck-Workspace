@@ -1046,50 +1046,6 @@ export default class GjsOskPreferences extends ExtensionPreferences {
         window.add(page2);
         }
 
-        let page3 = new Adw.PreferencesPage({
-            title: _("关于"),
-            icon_name: 'info-symbolic',
-        });
-
-        let contribute_icon_pref_group = new Adw.PreferencesGroup();
-        let icon_box = new Gtk.Box({
-            orientation: Gtk.Orientation.VERTICAL,
-            margin_top: 24,
-            margin_bottom: 24,
-            spacing: 18,
-        });
-
-        let icon_image = new Gtk.Image({
-            icon_name: "input-keyboard-symbolic",
-            pixel_size: 128,
-        });
-
-        let label_box = new Gtk.Box({
-            orientation: Gtk.Orientation.VERTICAL,
-            spacing: 6,
-        });
-
-        let label = new Gtk.Label({
-            label: "GJS OSK Planck",
-            wrap: true,
-        });
-        let context = label.get_style_context();
-        context.add_class("title-1");
-
-        let another_label = new Gtk.Label({
-            label: _("Planck 定制版 · Siem Yan")
-        });
-
-        label_box.append(label);
-        label_box.append(another_label);
-        icon_box.append(icon_image);
-        icon_box.append(label_box);
-        contribute_icon_pref_group.add(icon_box);
-
-        page3.add(contribute_icon_pref_group);
-
-        window.add(page3);
-
         settings.bind("layout-landscape", layoutLandscapeDrop, "selected", 0);
         settings.bind("layout-portrait", layoutPortraitDrop, "selected", 0);
         settings.bind("disable-edge-swipe", disableEdgeSwipeDT, "active", 0);

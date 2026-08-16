@@ -46,26 +46,6 @@ msgstr "记住方向"
 msgid "Keep the last orientation across sessions and reboots"
 msgstr "在会话和重启之间保持上次的方向"
 
-#: src/prefs.js:116
-msgid "About"
-msgstr "关于"
-
-#: src/prefs.js:120
-msgid "About Display Rotate"
-msgstr "关于屏幕旋转"
-
-#: src/prefsModules/about.js:42
-msgid "Extension Page"
-msgstr "扩展主页"
-
-#: src/prefsModules/about.js:43
-msgid "Donate"
-msgstr "捐赠"
-
-#: src/prefsModules/about.js:46
-msgid "Forked from"
-msgstr "分叉自"
-
 #: src/prefsModules/prefsWidgets.js:29
 msgid "Left"
 msgstr "左"
@@ -93,3 +73,4 @@ msgstr "顺序"
 #: src/prefsModules/prefsWidgets.js:49
 msgid "Position among other items in the same panel section"
 msgstr "同一面板区段内其他项目中的位置"
+
