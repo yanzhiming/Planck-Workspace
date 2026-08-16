@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg width="256" height="256" viewBox="0 0 512 512" version="1.1" id="svg1" inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)" sodipodi:docname="display-rotate-logo.svg"
+  xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+  xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview id="namedview1" pagecolor="#ffffff" bordercolor="#111111" borderopacity="1" inkscape:showpageshadow="0" inkscape:pageopacity="0" inkscape:pagecheckerboard="1" inkscape:deskcolor="#d1d1d1" inkscape:document-units="px" showguides="true" showgrid="true" inkscape:zoom="1.5488281" inkscape:cx="256.32283" inkscape:cy="256" inkscape:window-width="1920" inkscape:window-height="1011" inkscape:window-x="0" inkscape:window-y="0" inkscape:window-maximized="1" inkscape:current-layer="g1" />
+  <defs id="defs1">
+    <inkscape:path-effect effect="fillet_chamfer" id="path-effect5" is_visible="true" lpeversion="1" nodesatellites_param="F,0,0,1,0,12,0,1 @ F,0,0,1,0,12,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1" radius="0" unit="px" method="auto" mode="F" chamfer_steps="1" flexible="false" use_knot_distance="true" apply_no_radius="true" apply_with_radius="true" only_selected="false" hide_knots="false" />
+    <inkscape:path-effect effect="fillet_chamfer" id="path-effect5-6" is_visible="true" lpeversion="1" nodesatellites_param="F,0,0,1,0,12,0,1 @ F,0,0,1,0,12,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1" radius="0" unit="px" method="auto" mode="F" chamfer_steps="1" flexible="false" use_knot_distance="true" apply_no_radius="true" apply_with_radius="true" only_selected="false" hide_knots="false" />
+  </defs>
+  <g inkscape:label="display-rotate-logo-symbolic" inkscape:groupmode="layer" id="layer1" transform="matrix(0.6363961,-0.6363961,0.6363961,0.6363961,-42.355352,287.70055)">
+    <circle style="display:inline;fill:#ffffff;fill-opacity:1;stroke-width:0.948148;stroke-linejoin:round" id="path4" cx="259.31641" cy="209.5038" r="284.44446" inkscape:label="background" />
+    <g id="g1" inkscape:label="logo" transform="matrix(0.74846963,0,0,0.74846963,48.647495,42.364982)" style="fill:#000000;fill-opacity:1">
+      <g id="g2" transform="translate(70.314913,78.176877)" style="display:inline;fill:#000000;fill-opacity:1" inkscape:label="Rotation">
+        <path id="use1" style="baseline-shift:baseline;display:inline;overflow:visible;opacity:0.4;vector-effect:none;fill:#000000;fill-opacity:1;enable-background:accumulate;stop-color:#000000" inkscape:label="previous position" d="m 52.196779,-21.343551 a 6.0006,6.0006 0 0 0 -8.48436,0.0015 L -125.99321,148.36361 a 6.0006,6.0006 0 0 0 -0.002,8.48436 L 29.694579,312.5373 c -2.311424,-2.3459 -2.300572,-6.121 0.03223,-8.45367 L 46.454606,287.35582 -100.78105,140.12017 47.953832,-8.6147083 195.18948,138.62094 l 8.4859,-8.48589 z" />
+        <path id="path1-3" style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#000000;fill-opacity:1;enable-background:accumulate;stop-color:#000000" inkscape:label="monitor" d="m 482.27628,207.91703 a 6.0006,6.0006 0 0 0 -0.002,-8.48483 L 312.56891,29.726356 a 6.0006,6.0006 0 0 0 -8.48483,-0.0015 L 29.726348,304.08255 a 6.0006,6.0006 0 0 0 3e-6,8.48636 L 199.4322,482.27476 a 6.0006,6.0006 0 0 0 8.48635,0 z M 469.54674,203.67385 203.67384,469.54674 54.939078,320.81198 320.81198,54.939083 Z" />
+      </g>
+      <path id="path2" style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#000000;fill-opacity:1;stroke-width:1.18894;stroke-linejoin:round;enable-background:accumulate;stop-color:#000000;stop-opacity:1" d="m 232.32614,-16.788721 c -46.6443,-0.326652 -93.81568,12.7732363 -141.220295,38.862249 l -11.666976,6.419689 a 8.460471,6.9669443 25.172241 0 1 9.099978,11.396163 l 11.664173,-6.419799 3.9e-4,0.0032 C 161.42163,-0.21851846 220.3183,-10.777628 277.60262,0.77017454 329.83771,11.300102 381.3757,40.381055 432.45113,88.919791 l -16.604,12.008559 a 13.189912,10.861498 25.172248 0 0 4.76468,19.20866 l 70.26912,30.50016 a 10.670864,8.7871368 25.172246 0 0 13.24575,-9.58256 L 481.41138,76.15899 A 13.189912,10.861498 25.172248 0 0 460.27416,68.795396 L 443.03737,81.26302 C 390.0281,30.786859 335.19674,-0.59852206 278.7836,-11.970703 c -15.41933,-3.108352 -30.90929,-4.708399 -46.45736,-4.817287 z" inkscape:label="arrow" />
+    </g>
+  </g>
+</svg>

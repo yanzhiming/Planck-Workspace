@@ -1,0 +1,132 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Djinn Alexio
+# This file is distributed under the same license as the display-rotate package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: display-rotate 2.1.0\n"
+"Report-Msgid-Bugs-To: https://gitlab.gnome.org/DjinnAlexio/display-rotate/-/"
+"issues\n"
+"POT-Creation-Date: 2026-07-08 09:13+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/prefs.js:49
+msgid "Rotation may not work properly if monitors are not all the same size."
+msgstr ""
+
+#: src/prefs.js:58
+msgid "Panel Buttons"
+msgstr ""
+
+#: src/prefs.js:66
+msgid "Clockwise"
+msgstr ""
+
+#: src/prefs.js:75
+msgid "Counter-Clockwise"
+msgstr ""
+
+#: src/prefs.js:81
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/prefs.js:87 src/extension.js:268
+msgid "Rotate Clockwise"
+msgstr ""
+
+#: src/prefs.js:94 src/extension.js:291
+msgid "Rotate Counter-Clockwise"
+msgstr ""
+
+#: src/prefs.js:100
+msgid "Behavior"
+msgstr ""
+
+#: src/prefs.js:104
+msgid "Remember Orientation"
+msgstr ""
+
+#: src/prefs.js:105
+msgid "Keep the last orientation across sessions and reboots"
+msgstr ""
+
+#: src/prefs.js:117
+msgid "About"
+msgstr ""
+
+#: src/prefsModules/about.js:52
+msgid "About Display Rotate"
+msgstr ""
+
+#: src/prefsModules/about.js:76
+msgctxt "(USER)NAME EMAIL/URL"
+msgid "translator_credits"
+msgstr ""
+
+#: src/prefsModules/about.js:82
+msgid "Extension Page"
+msgstr ""
+
+#: src/prefsModules/about.js:85
+msgid "Donate"
+msgstr ""
+
+#: src/prefsModules/about.js:87
+msgid "Forked from"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:22
+msgid "Show Button"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:23
+msgid "Show this button on the panel"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:31
+msgid "Left"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:31
+msgid "Center"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:31
+msgid "Right"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:35
+msgid "Position"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:36
+msgid "Where this button appears on the panel"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:48
+msgid "Order"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:49
+msgid "Position among other items in the same panel section"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:81 src/prefsModules/prefsWidgets.js:128
+msgid "Set shortcut"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:87
+msgid "New shortcut…"
+msgstr ""
+
+#: src/prefsModules/prefsWidgets.js:129
+msgid "Press Esc to cancel or Backspace to disable the keyboard shortcut"
+msgstr ""

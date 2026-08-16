@@ -1,0 +1,21 @@
+{
+  "uuid": "display-rotate-planck@planck",
+  "name": "Display Rotate (Planck)",
+  "description": "Planck 屏幕旋转:面板按钮快速旋转(默认逆时针/顺时针各一),支持多显示器与快捷键。基于 Display Rotate (https://gitlab.gnome.org/DjinnAlexio/display-rotate)。",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ],
+  "url": "https://gitlab.gnome.org/DjinnAlexio/display-rotate",
+  "gettext-domain": "display-rotate",
+  "settings-schema": "org.gnome.shell.extensions.display-rotate",
+  "version-name": "2.1.1-planck",
+  "donations": {
+    "github": "djinnalexio",
+    "paypal": "djinnalexio"
+  },
+  "author": "Djinn Alexio / Planck"
+}
