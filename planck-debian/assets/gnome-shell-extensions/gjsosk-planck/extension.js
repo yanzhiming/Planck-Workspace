@@ -872,7 +872,7 @@ class Keyboard extends Dialog {
     }
 
     showKeyPreview(item) {
-        this.destroyKeyPreview()
+        this.destroyKeyPreview(item)
         const label = item.get_label()
         if (!label)
             return
@@ -890,16 +890,17 @@ class Keyboard extends Dialog {
             preview.add_style_class_name('inverted')
         else
             preview.add_style_class_name('regular')
+        preview.set_style('font-size: ' + this.settings.get_int('font-size-px') + 'px;')
         preview.set_size(keyW, keyH)
         preview.set_position(keyX, previewY)
         Main.uiGroup.add_child(preview)
-        this.keyPreview = preview
+        item.keyPreview = preview
     }
 
-    destroyKeyPreview() {
-        if (this.keyPreview) {
-            this.keyPreview.destroy()
-            this.keyPreview = null
+    destroyKeyPreview(item) {
+        if (item && item.keyPreview) {
+            item.keyPreview.destroy()
+            item.keyPreview = null
         }
     }
 
@@ -1447,6 +1448,7 @@ class Keyboard extends Dialog {
             }
             item.set_pivot_point(0.5, 0.5)
             item.connect("destroy", () => {
+                this.destroyKeyPreview(item)
                 if (item.button_pressed !== null) {
                     clearTimeout(item.button_pressed)
                     item.button_pressed == null
@@ -1539,7 +1541,7 @@ class Keyboard extends Dialog {
             let releaseEv = (keepPressState) => {
                 if (!keepPressState) {
                     item.remove_style_pseudo_class("pressed")
-                    this.destroyKeyPreview()
+                    this.destroyKeyPreview(item)
                 }
                 if (item.button_pressed !== null) {
                     clearTimeout(item.button_pressed)
@@ -1595,8 +1597,8 @@ class Keyboard extends Dialog {
         return hsp > 127.5
     }
     releaseAllKeys() {
-        this.destroyKeyPreview()
         this.keys.forEach(item => {
+            this.destroyKeyPreview(item)
             item.key_pressed = false;
             if (item.button_pressed !== null) {
                 clearTimeout(item.button_pressed)
