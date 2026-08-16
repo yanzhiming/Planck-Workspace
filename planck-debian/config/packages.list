@@ -83,6 +83,7 @@ openssh-server
 papers
 polkitd
 pipewire
+rtkit
 pipewire-pulse
 power-profiles-daemon
 pulseaudio-utils
