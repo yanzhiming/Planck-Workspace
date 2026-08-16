@@ -6,13 +6,15 @@
 # Reads the PMIC power key directly and asks gnome-shell to lock via
 # org.gnome.ScreenSaver.Lock, bypassing systemd-logind's power-key
 # handling (which is blocked by the GNOME 'handle-power-key' inhibitor).
+#
+# The busctl call runs as the session user (runuser) because the user
+# session bus rejects connections from root.
 
 import os
 import struct
 import subprocess
 
 POWER_DEVICE = "/dev/input/by-path/platform-c440000.spmi-platform-c440000.spmi:pmic@0:pon@800:pwrkey-event"
-USER_RUNTIME = "/run/user/1000"
 
 INPUT_EVENT = struct.Struct("llHHi")
 EV_KEY = 1
@@ -20,14 +22,15 @@ KEY_POWER = 116
 
 
 def lock_screen():
-    env = dict(os.environ)
-    env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + USER_RUNTIME + "/bus"
-    env["XDG_RUNTIME_DIR"] = USER_RUNTIME
     subprocess.run([
+        "/usr/sbin/runuser", "-u", "planck", "--",
+        "/usr/bin/env",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "XDG_RUNTIME_DIR=/run/user/1000",
         "/usr/bin/busctl", "--user", "call",
         "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
         "org.gnome.ScreenSaver", "Lock",
-    ], env=env, check=False)
+    ], check=False)
 
 
 def main():
