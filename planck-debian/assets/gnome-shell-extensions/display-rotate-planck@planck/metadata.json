@@ -12,7 +12,7 @@
   "url": "https://gitlab.gnome.org/DjinnAlexio/display-rotate",
   "gettext-domain": "display-rotate",
   "settings-schema": "org.gnome.shell.extensions.display-rotate",
-  "version-name": "2.1.1-planck",
+  "version-name": "2.1.1",
   "donations": {
     "github": "djinnalexio",
     "paypal": "djinnalexio"
