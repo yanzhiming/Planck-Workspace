@@ -158,6 +158,8 @@ ln -sfn /etc/systemd/system/planck-modem-report.service \
 	"$rootfs/etc/systemd/system/multi-user.target.wants/planck-modem-report.service"
 install -m 0644 "$SERVICES_DIR/ssh/10-planck.conf" \
 	"$rootfs/etc/ssh/sshd_config.d/10-planck.conf"
+install -m 0644 "$SERVICES_DIR/environment" \
+	"$rootfs/etc/environment"
 install -m 0644 "$SERVICES_DIR/dconf/profile/user" \
 	"$rootfs/etc/dconf/profile/user"
 install -m 0644 "$SERVICES_DIR/dconf/db/local.d/00-planck-input-sources" \
