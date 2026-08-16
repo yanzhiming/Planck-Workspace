@@ -20,7 +20,7 @@
     <!-- Buttons Settings -->
 
     <key name='cw-button-enabled' type='b'>
-      <default>true</default>
+      <default>false</default>
       <summary>Enabled state of the clockwise button</summary>
       <description>Indicates whether the clockwise button is displayed on the panel.</description>
     </key>
