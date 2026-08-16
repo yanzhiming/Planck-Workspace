@@ -139,6 +139,8 @@ install -m 0644 "$SERVICES_DIR/logind/planck.conf" \
 	"$rootfs/etc/systemd/logind.conf.d/planck.conf"
 install -m 0644 "$SERVICES_DIR/systemd/sleep.conf.d/planck.conf" \
 	"$rootfs/etc/systemd/sleep.conf.d/planck.conf"
+install -m 0644 "$SERVICES_DIR/systemd/system.conf.d/50-planck-wdt.conf" \
+	"$rootfs/etc/systemd/system.conf.d/50-planck-wdt.conf"
 install -m 0644 "$SERVICES_DIR/NetworkManager/10-planck-mac.conf" \
 	"$rootfs/etc/NetworkManager/conf.d/10-planck-mac.conf"
 install -m 0755 "$SERVICES_DIR/initramfs-tools/hooks/planck-firmware" \
