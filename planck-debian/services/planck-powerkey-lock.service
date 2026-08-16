@@ -1,0 +1,12 @@
+[Unit]
+Description=Lock Planck session on power key via GNOME ScreenSaver
+After=systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/planck-powerkey-lock
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

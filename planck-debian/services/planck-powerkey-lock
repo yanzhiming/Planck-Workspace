@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Planck power key -> GNOME native lock bridge.
+#
+# Reads the PMIC power key directly and asks gnome-shell to lock via
+# org.gnome.ScreenSaver.Lock, bypassing systemd-logind's power-key
+# handling (which is blocked by the GNOME 'handle-power-key' inhibitor).
+
+import os
+import struct
+import subprocess
+
+POWER_DEVICE = "/dev/input/by-path/platform-c440000.spmi-platform-c440000.spmi:pmic@0:pon@800:pwrkey-event"
+USER_RUNTIME = "/run/user/1000"
+
+INPUT_EVENT = struct.Struct("llHHi")
+EV_KEY = 1
+KEY_POWER = 116
+
+
+def lock_screen():
+    env = dict(os.environ)
+    env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + USER_RUNTIME + "/bus"
+    env["XDG_RUNTIME_DIR"] = USER_RUNTIME
+    subprocess.run([
+        "/usr/bin/busctl", "--user", "call",
+        "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
+        "org.gnome.ScreenSaver", "Lock",
+    ], env=env, check=False)
+
+
+def main():
+    try:
+        fd = os.open(POWER_DEVICE, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError as error:
+        print(f"unable to open {POWER_DEVICE}: {error}", flush=True)
+        return 1
+    while True:
+        try:
+            data = os.read(fd, INPUT_EVENT.size)
+        except BlockingIOError:
+            continue
+        except OSError:
+            break
+        if len(data) != INPUT_EVENT.size:
+            continue
+        _, _, ev_type, code, value = INPUT_EVENT.unpack(data)
+        if ev_type == EV_KEY and code == KEY_POWER and value == 1:
+            lock_screen()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
