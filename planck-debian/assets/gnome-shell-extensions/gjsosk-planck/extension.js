@@ -871,6 +871,34 @@ class Keyboard extends Dialog {
         this.box.set_opacity(op)
     }
 
+    showKeyPreview(item) {
+        this.destroyKeyPreview()
+        const label = item.get_label()
+        if (!label)
+            return
+        const [keyX, keyY] = item.get_transformed_position()
+        const [keyW, keyH] = item.get_transformed_size()
+        const gap = 8
+        let previewY = keyY - keyH - gap
+        if (previewY < 0)
+            previewY = keyY + keyH + gap
+        const preview = new St.Label({
+            text: label,
+            style_class: 'key-preview',
+        })
+        preview.set_size(keyW, keyH)
+        preview.set_position(keyX, previewY)
+        Main.uiGroup.add_child(preview)
+        this.keyPreview = preview
+    }
+
+    destroyKeyPreview() {
+        if (this.keyPreview) {
+            this.keyPreview.destroy()
+            this.keyPreview = null
+        }
+    }
+
     open(noPrep = null, instant = null) {
         if (this.updateCapsLock) this.updateCapsLock()
         if (this.updateNumLock) this.updateNumLock()
@@ -1436,6 +1464,7 @@ class Keyboard extends Dialog {
                 this.box.set_child_at_index(item, this.box.get_children().length - 1);
                 item.space_motion_handler = null
                 item.add_style_pseudo_class("pressed")
+                this.showKeyPreview(item)
                 let player = global.display.get_sound_player();
                 if (this.settings.get_boolean("play-sound")) {
                     if (this.settings.get_string("sound-file") != "") {
@@ -1505,6 +1534,7 @@ class Keyboard extends Dialog {
             }
             let releaseEv = () => {
                 item.remove_style_pseudo_class("pressed")
+                this.destroyKeyPreview()
                 if (item.button_pressed !== null) {
                     clearTimeout(item.button_pressed)
                     item.button_pressed == null
