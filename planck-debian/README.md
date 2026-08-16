@@ -52,7 +52,9 @@ make package
 - 默认壁纸来自 `assets/wallpapers/HUAWEI/`，示例音乐安装到用户音乐目录。
 - GJS OSK 定制扩展位于 `assets/gnome-shell-extensions/gjsosk@planck/`，UUID 为
   `gjsosk@planck`，状态栏名称为“虚拟键盘”。
-- GJS OSK 默认关闭声音和自动打开，使用紧凑型国际布局，支持中英文界面配置。
+- GJS OSK 默认关闭声音和自动打开，使用紧凑型国际布局，支持中英文界面配置；
+  按键带预览块（按住显示、松手消失，白字大 4px、背景为按键按下效果色，
+  支持多指独立预览）。
 
 ## 刷写镜像
 
