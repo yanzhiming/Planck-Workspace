@@ -72,6 +72,9 @@ PYPATCH
 install -d "$rootfs/usr/local/bin"
 install -m 0755 "$PROJECT_DIR/scripts/waydroid-gen-desktops.sh" "$rootfs/usr/local/bin/waydroid-gen-desktops"
 
+# Waydroid launcher belongs to the system folder (package upgrade may reset)
+sed -i 's|^Categories=X-WayDroid-App;Utility;$|Categories=X-WayDroid-System;Utility;|'   "$rootfs/usr/share/applications/Waydroid.desktop" || true
+
 # make sure the container service is enabled and the user can talk to it
 chroot "$rootfs" "$qemu" /usr/bin/systemctl enable waydroid-container.service >/dev/null 2>&1 || true
 chroot "$rootfs" "$qemu" /usr/sbin/usermod -aG waydroid "$ROOTFS_USER" 2>/dev/null || true
