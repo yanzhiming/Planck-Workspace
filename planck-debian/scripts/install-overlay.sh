@@ -61,8 +61,8 @@ if [[ -d $ext_src ]]; then
 		if [[ -d $rootfs/usr/share/gnome-shell/extensions/$uuid/schemas ]]; then
 			if command -v glib-compile-schemas >/dev/null 2>&1; then
 				glib-compile-schemas "$rootfs/usr/share/gnome-shell/extensions/$uuid/schemas"
-			elif [[ -x $rootfs/usr/bin/glib-compile-schemas && -x $rootfs/usr/bin/qemu-aarch64-static ]]; then
-				chroot "$rootfs" /usr/bin/qemu-aarch64-static /usr/bin/glib-compile-schemas "/usr/share/gnome-shell/extensions/$uuid/schemas"
+			elif [[ -x $rootfs/usr/bin/glib-compile-schemas && ]]; then
+				chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/glib-compile-schemas "/usr/share/gnome-shell/extensions/$uuid/schemas"
 			fi
 		fi
 		if [[ -d $ext/schemas ]]; then
@@ -179,15 +179,15 @@ if [[ -d $font_source ]]; then
 	while IFS= read -r -d '' font; do
 		install -m 0644 "$font" "$font_dest/"
 	done < <(find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.ttc' -o -iname '*.otf' \) -print0)
-	if [[ -x $rootfs/usr/bin/fc-cache && -x $rootfs/usr/bin/qemu-aarch64-static ]]; then
-		chroot "$rootfs" /usr/bin/qemu-aarch64-static /usr/bin/fc-cache -f
+	if [[ -x $rootfs/usr/bin/fc-cache && ]]; then
+		chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/fc-cache -f
 	fi
 fi
-if [[ -x $rootfs/usr/bin/dconf && -x $rootfs/usr/bin/qemu-aarch64-static ]]; then
-	chroot "$rootfs" /usr/bin/qemu-aarch64-static /usr/bin/dconf update
+if [[ -x $rootfs/usr/bin/dconf && ]]; then
+	chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/dconf update
 fi
-if [[ -x $rootfs/usr/bin/glib-compile-schemas && -x $rootfs/usr/bin/qemu-aarch64-static ]]; then
-	chroot "$rootfs" /usr/bin/qemu-aarch64-static /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas
+if [[ -x $rootfs/usr/bin/glib-compile-schemas && ]]; then
+	chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas
 fi
 rm -rf "$rootfs/var/lib/planck-display-test"
 rm -f "$rootfs/usr/libexec/planck-display-test" \

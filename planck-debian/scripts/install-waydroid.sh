@@ -16,7 +16,7 @@ rootfs=${1:-$ROOTFS_DIR}
 rootfs=$(realpath -m "$rootfs")
 qemu=/usr/bin/qemu-aarch64-static
 qemu_installed=0
-if [[ ! -x $rootfs$qemu ]]; then
+if [[ $(uname -m) != aarch64 && ! -x $rootfs$qemu ]]; then
 	command -v qemu-aarch64-static >/dev/null || die "qemu-aarch64-static is missing on host"
 	install -D -m 0755 "$(command -v qemu-aarch64-static)" "$rootfs$qemu"
 	qemu_installed=1
@@ -45,15 +45,15 @@ for pkg in "${packages[@]}"; do
 done
 
 # runtime dependencies that come from the trixie suite
-DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get update -qq >/dev/null
-DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables >/dev/null
+DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get update -qq >/dev/null
+DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables >/dev/null
 
 # install the sid .deb files (copy into rootfs first; chroot cannot see
 # the host temp dir)
 install -d "$rootfs/tmp/waydroid-debs"
 install -m 0644 "$tmp"/*.deb "$rootfs/tmp/waydroid-debs/"
-chroot "$rootfs" "$qemu" /bin/sh -c 'dpkg -i /tmp/waydroid-debs/*.deb' 
-chroot "$rootfs" "$qemu" /usr/bin/apt-get install -f -y
+chroot "$rootfs" "${CHROOT_QEMU[@]}" /bin/sh -c 'dpkg -i /tmp/waydroid-debs/*.deb' 
+chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get install -f -y
 rm -rf "$rootfs/tmp/waydroid-debs"
 
 # disable waydroid's own desktop-file generator: it hides system apps
@@ -98,7 +98,7 @@ install -m 0755 "$PROJECT_DIR/scripts/waydroid-gen-desktops.sh" "$rootfs/usr/loc
 sed -i 's|^Categories=X-WayDroid-App;Utility;$|Categories=X-WayDroid-System;Utility;|'   "$rootfs/usr/share/applications/Waydroid.desktop" || true
 
 # make sure the container service is enabled and the user can talk to it
-chroot "$rootfs" "$qemu" /usr/bin/systemctl enable waydroid-container.service >/dev/null 2>&1 || true
-chroot "$rootfs" "$qemu" /usr/sbin/usermod -aG waydroid "$ROOTFS_USER" 2>/dev/null || true
+chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/systemctl enable waydroid-container.service >/dev/null 2>&1 || true
+chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/sbin/usermod -aG waydroid "$ROOTFS_USER" 2>/dev/null || true
 
 echo "waydroid preinstalled"

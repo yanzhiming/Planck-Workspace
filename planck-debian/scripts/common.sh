@@ -29,6 +29,12 @@ fi
 : "${STAGING_DIR:=$PROJECT_DIR/build/rootfs-overlay}"
 : "${KERNEL_ARTIFACTS:=$PROJECT_DIR/../planck-kernel/build/artifacts}"
 if [[ -z ${CROSS_COMPILE+x} ]]; then CROSS_COMPILE=aarch64-linux-gnu-; fi
+# chroot 内执行 arm64 二进制的 QEMU 前缀; 原生 arm64 节点为空。
+if [[ $(uname -m) == aarch64 ]]; then
+	CHROOT_QEMU=()
+else
+	CHROOT_QEMU=(/usr/bin/qemu-aarch64-static)
+fi
 : "${SYSROOT:=}"
 : "${JOBS:=$(nproc)}"
 

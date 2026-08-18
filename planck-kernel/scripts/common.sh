@@ -10,7 +10,7 @@ if [[ -f $ENV_FILE ]]; then
 	source "$ENV_FILE"
 fi
 
-: "${CROSS_COMPILE:=aarch64-linux-gnu-}"
+if [[ -z ${CROSS_COMPILE+x} ]]; then CROSS_COMPILE=aarch64-linux-gnu-; fi
 : "${OUTPUT_DIR:=$PROJECT_DIR/build/kernel}"
 : "${ARTIFACT_DIR:=$PROJECT_DIR/build/artifacts}"
 : "${JOBS:=$(nproc)}"

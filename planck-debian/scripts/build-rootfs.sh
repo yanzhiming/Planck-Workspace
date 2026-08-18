@@ -50,17 +50,27 @@ case $rootfs_tool in
 	debootstrap)
 		command -v debootstrap >/dev/null || die "debootstrap is not installed"
 		[[ $EUID -eq 0 ]] || die "debootstrap fallback requires root; run make rootfs with sudo"
-		debootstrap --arch=arm64 --foreign --components="$components" \
-			--include="$include" "$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"
+		if ! debootstrap --arch=arm64 --foreign --components="$components" \
+			--include="$include" "$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"; then
+			echo "error: debootstrap stage 1 failed; log dump:" >&2
+			tail -n 60 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
+			exit 1
+		fi
 		;;
 	*) die "unsupported ROOTFS_TOOL: $ROOTFS_TOOL" ;;
 esac
 
-qemu_in_rootfs="$ROOTFS_DIR/usr/bin/qemu-aarch64-static"
-install -D -m 0755 "$QEMU_BINARY" "$qemu_in_rootfs"
+# 仅交叉环境需要把 qemu 放进 rootfs; 原生 arm64 节点直接执行。
+if [[ ${#CHROOT_QEMU[@]} -gt 0 ]]; then
+	install -D -m 0755 "$QEMU_BINARY" "$ROOTFS_DIR/usr/bin/qemu-aarch64-static"
+fi
 if [[ $rootfs_tool == debootstrap ]]; then
-	DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-		/usr/bin/qemu-aarch64-static /bin/sh /debootstrap/debootstrap --second-stage
+	if ! DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+		"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
+		echo "error: debootstrap stage 2 failed; log dump:" >&2
+		tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
+		exit 1
+	fi
 fi
 
 install -d "$ROOTFS_DIR/etc/default" "$ROOTFS_DIR/etc/systemd/system/multi-user.target.wants" \
@@ -70,22 +80,22 @@ printf 'LANG=%s\nLANGUAGE=zh_CN:zh:en_US:en\n' "$ROOTFS_LOCALE" > "$ROOTFS_DIR/e
 ln -sfn "/usr/share/zoneinfo/$ROOTFS_TIMEZONE" "$ROOTFS_DIR/etc/localtime"
 printf '%s\n' "$ROOTFS_TIMEZONE" > "$ROOTFS_DIR/etc/timezone"
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-	/usr/bin/qemu-aarch64-static /bin/sh /usr/sbin/locale-gen "$ROOTFS_LOCALE"
+	"${CHROOT_QEMU[@]}" /bin/sh /usr/sbin/locale-gen "$ROOTFS_LOCALE"
 if ! awk -F: -v user="$ROOTFS_USER" '$1 == user { found=1 } END { exit !found }' \
 	"$ROOTFS_DIR/etc/passwd"; then
 	DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-		/usr/bin/qemu-aarch64-static /usr/sbin/useradd --create-home \
+		"${CHROOT_QEMU[@]}" /usr/sbin/useradd --create-home \
 			--comment "Planck" --shell /bin/bash "$ROOTFS_USER"
 fi
 printf '%s:%s\n' "$ROOTFS_USER" "$ROOTFS_PASSWORD" | \
-	chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static /usr/sbin/chpasswd
-chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static \
+	chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" /usr/sbin/chpasswd
+chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" \
 	/usr/sbin/usermod -aG sudo,adm,netdev "$ROOTFS_USER"
 if [[ -x $ROOTFS_DIR/usr/bin/xdg-user-dirs-update ]]; then
 	install -d -o "$(stat -c '%u' "$ROOTFS_DIR/home/$ROOTFS_USER")" \
 		-g "$(stat -c '%g' "$ROOTFS_DIR/home/$ROOTFS_USER")" \
 		"$ROOTFS_DIR/home/$ROOTFS_USER/.config"
-	chroot "$ROOTFS_DIR" /usr/bin/qemu-aarch64-static \
+	chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" \
 		/usr/sbin/runuser -u "$ROOTFS_USER" -- env \
 		HOME="/home/$ROOTFS_USER" LANG="$ROOTFS_LOCALE" \
 		/usr/bin/xdg-user-dirs-update
@@ -129,6 +139,6 @@ ln -sfn /lib/systemd/system/graphical.target \
 "$PROJECT_DIR/scripts/install-overlay.sh" "$ROOTFS_DIR"
 release=$(<"$ROOTFS_DIR/boot/kernel.release")
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-	/usr/bin/qemu-aarch64-static /bin/sh /usr/sbin/update-initramfs -c -k "$release"
+	"${CHROOT_QEMU[@]}" /bin/sh /usr/sbin/update-initramfs -c -k "$release"
 rm -f "$qemu_in_rootfs"
 printf 'rootfs build complete\nrootfs: %s\n' "$ROOTFS_DIR"
