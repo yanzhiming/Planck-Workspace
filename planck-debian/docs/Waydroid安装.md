@@ -20,13 +20,15 @@ LXC 容器运行 Android 13（Lineage 20，waydroid_arm64 镜像）。
 | 路由 | CONFIG_XFRM=y、CONFIG_XFRM_USER=y、CONFIG_IP_ADVANCED_ROUTER=y、CONFIG_IP_MULTIPLE_TABLES=y、CONFIG_IPV6_MULTIPLE_TABLES=y | netd 策略路由；**注意 6.18 符号是 IPV6_MULTIPLE_TABLES**（IP6_MULTIPLE_TABLES 不存在） |
 | 其他 | CONFIG_NETFILTER_NETLINK(_LOG/_QUEUE)、XT_MATCH_COMMENT/CONNTRACK/OWNER/MULTIPORT、XT_TARGET_MARK/TCPMSS/CT、IP_NF_TARGET_REDIRECT | netd 防火墙/带宽控制 |
 
-## 3. 预装（rootfs 构建集成）
+## 3. 预装（rootfs 构建集成，可选）
 
-- `scripts/install-waydroid.sh`：从 sid 拉取 4 个 deb（libglibutil1、
+- **默认不装**。构建时设置 `BUILD_WAYDROID=1` 启用：
+  `build-rootfs.sh` 条件调用 `scripts/install-waydroid.sh`。
+- `install-waydroid.sh`：从 sid 拉取 4 个 deb（libglibutil1、
   libgbinder1、python3-gbinder、waydroid 1.6.3）dpkg 安装；
-  依赖（lxc、dnsmasq-base、iptables、nftables）由 packages.list 提供；
+  依赖（lxc、dnsmasq-base、iptables、nftables）由脚本按需
+  apt-get 安装（packages.list 不含，避免未启用时多余）；
   enable waydroid-container.service；用户加入 waydroid 组。
-- `build-rootfs.sh` 在 install-rime-ice.sh 之后调用。
 - Android 镜像不随镜像分发（system 2.9GB + vendor 0.4GB），首次初始化下载。
 
 ## 4. 首次初始化（设备上）

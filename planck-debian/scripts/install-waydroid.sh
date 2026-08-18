@@ -36,6 +36,7 @@ for pkg in "${packages[@]}"; do
 done
 
 # runtime dependencies that come from the trixie suite
+DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get update -qq >/dev/null
 DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables >/dev/null
 
 # install the sid .deb files (same suite as the rootfs tools, versions pinned)
