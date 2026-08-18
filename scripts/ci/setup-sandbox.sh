@@ -10,10 +10,23 @@
 
 set -uo pipefail
 
-if command -v busybox >/dev/null && [[ -x /usr/bin/tar && ! -x /usr/bin/tar.gnu ]]; then
-	mv /usr/bin/tar /usr/bin/tar.gnu
+if command -v busybox >/dev/null; then
+	# 保存一份 GNU tar(创建/压缩用)。注意 /usr/bin/tar 与 /usr/sbin/tar
+	# 可能是硬链接: 只保留 /usr/bin/tar.gnu, 其余位置的旧目录项删除,
+	# 统一链接到 /usr/bin/tar wrapper。
+	if [[ -x /usr/bin/tar && ! -x /usr/bin/tar.gnu ]]; then
+		mv /usr/bin/tar /usr/bin/tar.gnu
+	fi
 fi
 if command -v busybox >/dev/null && [[ -x /usr/bin/tar.gnu ]]; then
+	for p in /usr/sbin/tar /bin/tar /sbin/tar; do
+		if [[ -f $p || -L $p ]] && [[ "$(readlink -f "$p" 2>/dev/null || true)" != /usr/bin/tar ]]; then
+			rm -f "$p"
+		fi
+	done
+	ln -sf /usr/bin/tar /usr/sbin/tar 2>/dev/null || true
+	ln -sf /usr/bin/tar /bin/tar 2>/dev/null || true
+	ln -sf /usr/bin/tar /sbin/tar 2>/dev/null || true
 	cat > /usr/bin/tar <<'WRAPPER_EOF'
 	#!/bin/bash
 	set -uo pipefail

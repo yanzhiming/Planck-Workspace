@@ -153,10 +153,17 @@ umount /tmp/mnttest 2>/dev/null
 ls /dev/loop-control /dev/loop0 2>&1 | head -3
 
 echo "--- chroot probe ---"
-rm -rf /tmp/chr && mkdir -p /tmp/chr/bin /tmp/chr/lib64
-cp /bin/true /tmp/chr/bin/true 2>/dev/null
-ldd /bin/true 2>/dev/null | awk '/=>/ {print $3}' | while read -r lib; do cp "$lib" /tmp/chr/lib64/ 2>/dev/null || true; done
-cp /lib64/ld-linux-x86-64.so.2 /tmp/chr/lib64/ 2>/dev/null || cp /lib/ld-linux-aarch64.so.1 /tmp/chr/lib64/ 2>/dev/null || true
-chroot /tmp/chr /bin/true 2>/tmp/chr.err
-echo "chroot rc=$? errs=$(head -1 /tmp/chr.err)"
+rm -rf /tmp/chr && mkdir -p /tmp/chr
+cp /bin/busybox /tmp/chr/bb 2>/dev/null
+if [ -x /tmp/chr/bb ]; then
+	ldd /bin/busybox 2>/dev/null | awk '/=>/ {print $3}' | while read -r lib; do
+		[ -n "$lib" ] && { mkdir -p "/tmp/chr$(dirname "$lib")"; cp "$lib" "/tmp/chr$lib" 2>/dev/null || true; }
+	done
+	LD=$(ldd /bin/busybox 2>/dev/null | awk '/ld-linux/ {print $1}')
+	[ -n "$LD" ] && { mkdir -p "/tmp/chr$(dirname "$LD")"; cp "$LD" "/tmp/chr$LD" 2>/dev/null || true; }
+	chroot /tmp/chr /bb echo chroot-ok 2>/tmp/chr.err
+	echo "chroot-busybox rc=$? out=$(head -1 /tmp/chr.err)"
+else
+	echo "chroot probe: busybox copy failed"
+fi
 echo "===== probe done ====="
