@@ -17,6 +17,7 @@ install -d "$rootfs/usr/lib/firmware" "$rootfs/usr/bin" \
 	"$rootfs/etc/systemd/journald.conf.d" \
 	"$rootfs/etc/systemd/logind.conf.d" \
 	"$rootfs/etc/systemd/sleep.conf.d" \
+	"$rootfs/etc/systemd/system.conf.d" \
 	"$rootfs/etc/NetworkManager/conf.d" \
 	"$rootfs/etc/ssh/sshd_config.d" \
 	"$rootfs/etc/initramfs-tools/hooks" "$rootfs/etc/dconf/profile" \

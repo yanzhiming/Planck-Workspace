@@ -15,7 +15,16 @@ source "$(dirname -- "$0")/common.sh"
 rootfs=${1:-$ROOTFS_DIR}
 rootfs=$(realpath -m "$rootfs")
 qemu=/usr/bin/qemu-aarch64-static
-[[ -x $rootfs$qemu ]] || die "qemu-aarch64-static is missing in rootfs"
+qemu_installed=0
+if [[ ! -x $rootfs$qemu ]]; then
+	command -v qemu-aarch64-static >/dev/null || die "qemu-aarch64-static is missing on host"
+	install -D -m 0755 "$(command -v qemu-aarch64-static)" "$rootfs$qemu"
+	qemu_installed=1
+fi
+cleanup_qemu() {
+	[[ $qemu_installed == 1 ]] && rm -f "$rootfs$qemu"
+}
+trap cleanup_qemu EXIT
 
 # sid packages (mirror + suite are fixed to the versions validated on device)
 mirror=${DEBIAN_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn/debian}
@@ -39,8 +48,13 @@ done
 DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get update -qq >/dev/null
 DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables >/dev/null
 
-# install the sid .deb files (same suite as the rootfs tools, versions pinned)
-chroot "$rootfs" "$qemu" /usr/bin/dpkg -i "$tmp"/*.deb
+# install the sid .deb files (copy into rootfs first; chroot cannot see
+# the host temp dir)
+install -d "$rootfs/tmp/waydroid-debs"
+install -m 0644 "$tmp"/*.deb "$rootfs/tmp/waydroid-debs/"
+chroot "$rootfs" "$qemu" /bin/sh -c 'dpkg -i /tmp/waydroid-debs/*.deb' 
+chroot "$rootfs" "$qemu" /usr/bin/apt-get install -f -y
+rm -rf "$rootfs/tmp/waydroid-debs"
 
 # disable waydroid's own desktop-file generator: it hides system apps
 # (NoDisplay) and corrupts files on reload; desktop files are managed by
@@ -67,6 +81,14 @@ assert old2 in s
 s = s.replace(old2, new2, 1)
 p.write_text(s)
 PYPATCH
+
+# embed pre-downloaded Android images when provided (skip first-use download)
+if [[ -n \${WAYDROID_IMAGES_DIR:-} && -d \$WAYDROID_IMAGES_DIR ]]; then
+	install -d "$rootfs/var/lib/waydroid/images"
+	install -m 0644 "$WAYDROID_IMAGES_DIR/system.img" "$rootfs/var/lib/waydroid/images/system.img"
+	install -m 0644 "$WAYDROID_IMAGES_DIR/vendor.img" "$rootfs/var/lib/waydroid/images/vendor.img"
+	echo "waydroid images embedded (system+vendor)"
+fi
 
 # desktop regeneration script
 install -d "$rootfs/usr/local/bin"

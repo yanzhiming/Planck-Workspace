@@ -29,7 +29,10 @@ LXC 容器运行 Android 13（Lineage 20，waydroid_arm64 镜像）。
   依赖（lxc、dnsmasq-base、iptables、nftables）由脚本按需
   apt-get 安装（packages.list 不含，避免未启用时多余）；
   enable waydroid-container.service；用户加入 waydroid 组。
-- Android 镜像不随镜像分发（system 2.9GB + vendor 0.4GB），首次初始化下载。
+- Android 镜像默认不随镜像分发（system 2.9GB + vendor 0.4GB），首次
+  初始化下载；构建时设 `WAYDROID_IMAGES_DIR=<本地目录>`（含
+  system.img/vendor.img）可将已下载镜像内嵌到 rootfs，设备首次
+  `waydroid init` 秒过（检测到镜像跳过下载）。
 
 ## 4. 首次初始化（设备上）
 
