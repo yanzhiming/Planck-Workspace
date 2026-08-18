@@ -9,54 +9,40 @@
 #
 # 环境变量:
 #   KERNEL_VERSION  内核版本（x.y.z），默认 6.18.2
-#   KERNEL_MIRROR   tarball 镜像基址，默认 https://mirrors.tuna.tsinghua.edu.cn/kernel
+#   KERNEL_GIT      git 镜像基址，默认 https://mirrors.tuna.tsinghua.edu.cn/git
 
 set -euo pipefail
 
 workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 kernel="$workspace/planck-kernel"
 version="${KERNEL_VERSION:-6.18.2}"
-mirror="${KERNEL_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn/kernel}"
+git_mirror="${KERNEL_GIT:-https://mirrors.tuna.tsinghua.edu.cn/git}"
 src="$kernel/src"
 patches="$kernel/patches"
 dts="arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts"
-tarball="/tmp/linux-$version.tar.xz"
 
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
 	echo "error: invalid KERNEL_VERSION: $version (expect x.y.z)" >&2
 	exit 1
 }
-major="${version%%.*}"
-echo "==> kernel source: linux-$version (mirror: $mirror)"
+tag="v$version"
+echo "==> kernel source: linux-$version (tag $tag)"
 
-if [[ ! -s $tarball ]]; then
-	fetched=0
-	for url in \
-		"$mirror/v$major.x/linux-$version.tar.xz" \
-		"https://cdn.kernel.org/pub/linux/kernel/v$major.x/linux-$version.tar.xz"; do
-		echo "==> fetch: $url"
-		if curl -fsSL --retry 3 --connect-timeout 30 -o "$tarball" "$url"; then
-			fetched=1
-			break
-		fi
-		echo "    failed, trying next source"
-	done
-	[[ $fetched -eq 1 ]] || {
-		echo "error: failed to download linux-$version tarball" >&2
-		exit 1
-	}
-fi
-echo "==> tarball: $tarball ($(du -h "$tarball" | cut -f1))"
-
-echo "==> extracting (workspace volume)"
-rm -rf "$src" "$workspace/.kernel-extract"
-mkdir -p "$workspace/.kernel-extract"
-# 解压到工作区挂载卷(容器 /tmp 层在部分节点上文件系统受限,
-# 会出现 open/mkdir 返回 ENOSYS 导致 tar 失败)
-tar --no-same-owner --no-same-permissions -xJf "$tarball" -C "$workspace/.kernel-extract"
-mv "$workspace/.kernel-extract/linux-$version" "$src"
-rm -rf "$workspace/.kernel-extract"
-git -C "$src" init -q
+echo "==> fetching via git"
+rm -rf "$src"
+mkdir -p "$kernel"
+for url in 	"$git_mirror/linux-stable.git" 	"https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"; do
+	echo "==> clone: $url"
+	if git clone --depth 1 --branch "$tag" --filter=blob:none "$url" "$src" 2>/dev/null; then
+		echo "    clone ok"
+		break
+	fi
+	echo "    failed, trying next source"
+done
+[[ -d $src/.git ]] || {
+	echo "error: failed to clone kernel source" >&2
+	exit 1
+}
 
 echo "==> applying patches"
 applied=0
