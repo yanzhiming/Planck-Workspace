@@ -11,19 +11,25 @@
 set -uo pipefail
 
 if command -v busybox >/dev/null; then
-	# 保存一份 GNU tar(创建/压缩用)。注意 /usr/bin/tar 与 /usr/sbin/tar
-	# 可能是硬链接: 只保留 /usr/bin/tar.gnu, 其余位置的旧目录项删除,
-	# 统一链接到 /usr/bin/tar wrapper。
+	# 清除历史误操作残留的自环符号链接(usrmerge 下对 /bin、/sbin 做 ln
+	# 会落到 /usr/bin 下形成 /usr/bin/tar -> /usr/bin/tar)。
+	[[ -L /usr/bin/tar ]] && rm -f /usr/bin/tar
+	[[ -L /usr/sbin/tar ]] && rm -f /usr/sbin/tar
+	# 保存一份 GNU tar(创建/压缩用)。
 	if [[ -x /usr/bin/tar && ! -x /usr/bin/tar.gnu ]]; then
 		mv /usr/bin/tar /usr/bin/tar.gnu
 	fi
-fi
-if command -v busybox >/dev/null && [[ -x /usr/bin/tar.gnu ]]; then
-	# 只处理 /usr/sbin/tar(Fedora usrmerge 下 /bin、/sbin 是目录符号链接,
-	# 对 /bin/tar 做 ln 会落到 /usr/bin 下形成自环)。/usr/sbin 是真实目录,
-	# 其中可能残留 GNU tar 硬链接, 删除后链接到 wrapper。
-	rm -f /usr/sbin/tar
-	ln -s /usr/bin/tar /usr/sbin/tar
+	# 兜底: /usr/bin/tar 丢失时从 /usr/sbin/tar 恢复 GNU(硬链接残留场景)
+	if [[ ! -x /usr/bin/tar.gnu && -x /usr/sbin/tar ]]; then
+		cp -a /usr/sbin/tar /usr/bin/tar.gnu
+	fi
+	# /usr/sbin 为真实目录时, 移除旧 tar 目录项并链接 wrapper;
+	# 若 /usr/sbin 本身是目录符号链接(如 -> /usr/bin), 则 /usr/sbin/tar
+	# 即 /usr/bin/tar, 已被 wrapper 覆盖, 跳过以免自环。
+	if [[ ! -L /usr/sbin ]]; then
+		rm -f /usr/sbin/tar
+		ln -s /usr/bin/tar /usr/sbin/tar
+	fi
 	cat > /usr/bin/tar <<'WRAPPER_EOF'
 	#!/bin/bash
 	set -uo pipefail
