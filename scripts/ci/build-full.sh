@@ -10,6 +10,9 @@ workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$workspace"
 
 export DEBIAN_FRONTEND=noninteractive
+# arm64 节点上限 16 核(CNB build-node 文档), 内核编译与压缩并行度明确指定
+export JOBS=16
+export ZSTD_CLEVEL=19
 
 echo "==> [1/6] 内核源码"
 bash scripts/ci/fetch-kernel-src.sh
@@ -41,8 +44,8 @@ cp -a planck-kernel/build/planck-kernel-*.tar.zst* build/release/ 2>/dev/null ||
 for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
   src="planck-debian/build/$img.img"
   dst="build/release/$img.img.tar.zst"
-  echo "==> compressing $img"
-  tar --zstd -cf "$dst" -C planck-debian/build "$img.img"
+  echo "==> compressing $img (zstd -T0)"
+  tar -I "zstd -T0 -q" -cf "$dst" -C planck-debian/build "$img.img"
   sha256sum "$dst" > "$dst.sha256"
   ls -la "$dst"
 done
