@@ -33,7 +33,7 @@ rm -rf "$src"
 mkdir -p "$kernel"
 for url in 	"$git_mirror/linux-stable.git" 	"https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"; do
 	echo "==> clone: $url"
-	if git clone --depth 1 --branch "$tag" --filter=blob:none "$url" "$src" 2>/dev/null; then
+	if git clone --depth 1 --branch "$tag" "$url" "$src" 2>/dev/null; then
 		echo "    clone ok"
 		break
 	fi
