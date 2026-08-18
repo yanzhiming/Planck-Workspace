@@ -10,8 +10,11 @@
 
 set -uo pipefail
 
-if command -v busybox >/dev/null && ! command -v busybox-tar-check >/dev/null; then
-	cat > /usr/local/bin/tar <<'WRAPPER_EOF'
+if command -v busybox >/dev/null && [[ -x /usr/bin/tar && ! -x /usr/bin/tar.gnu ]]; then
+	mv /usr/bin/tar /usr/bin/tar.gnu
+fi
+if command -v busybox >/dev/null && [[ -x /usr/bin/tar.gnu ]]; then
+	cat > /usr/bin/tar <<'WRAPPER_EOF'
 	#!/bin/bash
 	set -uo pipefail
 
@@ -38,9 +41,9 @@ if command -v busybox >/dev/null && ! command -v busybox-tar-check >/dev/null; t
 		exec busybox tar "${new[@]}"
 	fi
 
-	exec /usr/bin/tar "${args[@]}"
+	exec /usr/bin/tar.gnu "${args[@]}"
 WRAPPER_EOF
-	chmod 0755 /usr/local/bin/tar
+	chmod 0755 /usr/bin/tar
 fi
 
 if [[ -x /usr/bin/dpkg-deb ]]; then

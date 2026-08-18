@@ -54,7 +54,7 @@ int main(void) {
         t("renameat2", syscall(SYS_renameat2, AT_FDCWD, "/tmp/p2", AT_FDCWD, "/tmp/p3", 0));
     }
     t("mkdirat", syscall(SYS_mkdirat, AT_FDCWD, "/tmp/pdir", 0755));
-    t("link", syscall(SYS_link, "/tmp/p3", "/tmp/p4"));
+    t("linkat", syscall(SYS_linkat, AT_FDCWD, "/tmp/p3", AT_FDCWD, "/tmp/p4", 0));
     t("symlink", syscall(SYS_symlink, "/tmp/p3", "/tmp/p5"));
     t("mknodat", syscall(SYS_mknodat, AT_FDCWD, "/tmp/pnull", S_IFCHR|0600, makedev(1,3)));
     errno = 0;
@@ -74,6 +74,7 @@ else
 fi
 
 echo "--- tar tests ---"
+echo "tar resolves to: $(command -v tar)"
 rm -rf /tmp/tar1 && mkdir -p /tmp/tar1/sub
 echo a > /tmp/tar1/a.txt; echo b > /tmp/tar1/sub/b.txt
 ln -s a.txt /tmp/tar1/soft; ln /tmp/tar1/a.txt /tmp/tar1/hard
