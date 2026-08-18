@@ -16,7 +16,7 @@ RUN dnf -y install \
         flex bison kmod \
         elfutils-libelf-devel openssl-devel \
         gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-        gcc binutils \
+        gcc binutils busybox \
         gcc binutils \
         systemd-devel libzstd-devel \
         debootstrap qemu-user-static curl unzip patch python3 \
