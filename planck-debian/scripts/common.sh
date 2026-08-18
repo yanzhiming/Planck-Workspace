@@ -28,7 +28,7 @@ fi
 : "${ROOTFS_DIR:=$PROJECT_DIR/build/rootfs}"
 : "${STAGING_DIR:=$PROJECT_DIR/build/rootfs-overlay}"
 : "${KERNEL_ARTIFACTS:=$PROJECT_DIR/../planck-kernel/build/artifacts}"
-: "${CROSS_COMPILE:=aarch64-linux-gnu-}"
+if [[ -z ${CROSS_COMPILE+x} ]]; then CROSS_COMPILE=aarch64-linux-gnu-; fi
 : "${SYSROOT:=}"
 : "${JOBS:=$(nproc)}"
 

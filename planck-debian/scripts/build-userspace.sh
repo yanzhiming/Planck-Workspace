@@ -17,6 +17,10 @@ rmtfs_build="$user_build/rmtfs"
 mkdir -p "$qrtr_build" "$tqftp_build" "$rmtfs_build"
 
 common_cflags=(-O2 -Wall -Wextra -D_GNU_SOURCE)
+if [[ -n $SYSROOT && ! -d $SYSROOT ]]; then
+	echo "warning: SYSROOT '$SYSROOT' not found; using native compiler defaults" >&2
+	SYSROOT=""
+fi
 if [[ -n $SYSROOT ]]; then
 	[[ -d $SYSROOT ]] || die "SYSROOT does not exist: $SYSROOT"
 	common_cflags+=("--sysroot=$SYSROOT" "-isystem" "$SYSROOT/usr/include/aarch64-linux-gnu")
@@ -32,7 +36,8 @@ if [[ -n $SYSROOT ]]; then
 	library_flags+=("-L$SYSROOT/usr/lib/aarch64-linux-gnu" "-L$SYSROOT/lib/aarch64-linux-gnu")
 	linker_flags+=("-B$SYSROOT/usr/lib/aarch64-linux-gnu/")
 else
-	library_flags+=("-L/usr/lib/aarch64-linux-gnu" "-L/lib/aarch64-linux-gnu")
+	# native build: cover both Debian multiarch and Fedora libdir layouts
+	library_flags+=("-L/usr/lib/aarch64-linux-gnu" "-L/lib/aarch64-linux-gnu" "-L/usr/lib64" "-L/lib64")
 fi
 
 printf 'building libqrtr\n'
@@ -62,7 +67,7 @@ printf 'building tqftpserv\n'
 	-c "$PROJECT_DIR/userspace/tqftpserv/zstd-decompress.c" \
 	-o "$tqftp_build/zstd-decompress.o"
 
-"$cc" "${linker_flags[@]}" "${SYSROOT:+--sysroot=$SYSROOT}" \
+"$cc" "${linker_flags[@]}" ${SYSROOT:+--sysroot="$SYSROOT"} \
 	-o "$tqftp_build/tqftpserv" \
 	"$tqftp_build/translate.o" "$tqftp_build/tqftpserv.o" \
 	"$tqftp_build/zstd-decompress.o" "$qrtr_build/libqrtr.a" \
@@ -84,7 +89,7 @@ for name in "${rmtfs_sources[@]}"; do
 		-c "$source" -o "$object"
 	rmtfs_objects+=("$object")
 done
-"$cc" "${linker_flags[@]}" "${SYSROOT:+--sysroot=$SYSROOT}" -o "$rmtfs_build/rmtfs" \
+"$cc" "${linker_flags[@]}" ${SYSROOT:+--sysroot="$SYSROOT"} -o "$rmtfs_build/rmtfs" \
 	"${rmtfs_objects[@]}" "$qrtr_build/libqrtr.a" \
 	"${library_flags[@]}" \
 	-ludev -lpthread
