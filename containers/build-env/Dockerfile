@@ -11,6 +11,13 @@
 ARG FEDORA_VERSION=44
 FROM fedora:${FEDORA_VERSION}
 
+# CNB 沙箱(宿主内核 5.4)下 GNU tar 用 openat2 解包子目录文件会 ENOSYS,
+# 解压类操作必须走 busybox tar(wrapper 见 tar-wrapper.sh)。
+# 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径(busybox tar 可解 xz)。
+COPY tar-wrapper.sh /usr/local/bin/tar-wrapper.sh
+RUN chmod 0755 /usr/local/bin/tar-wrapper.sh && \
+    ln -sf /usr/local/bin/tar-wrapper.sh /usr/local/bin/tar
+
 RUN dnf -y install \
         make bash coreutils git tar zstd bc \
         flex bison kmod \
@@ -23,7 +30,10 @@ RUN dnf -y install \
         parted util-linux dosfstools e2fsprogs \
         rsync cpio perl \
     && dnf clean all \
-    && rm -rf /var/cache/dnf
+    && rm -rf /var/cache/dnf \
+    # CNB 沙箱(宿主内核 5.4): GNU tar 解包子目录文件 ENOSYS; \
+    # 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 路径(busybox tar 可解 xz) \
+    && mv /usr/bin/dpkg-deb /usr/bin/dpkg-deb.disabled
 
 WORKDIR /workspace
 CMD ["/bin/bash"]
