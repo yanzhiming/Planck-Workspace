@@ -102,3 +102,8 @@ zstd
 wpasupplicant
 xwayland
 yelp
+
+lxc
+dnsmasq-base
+iptables
+nftables

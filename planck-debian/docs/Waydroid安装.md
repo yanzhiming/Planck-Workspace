@@ -1,0 +1,80 @@
+# Waydroid 安装与配置
+
+状态：**可用**（2026-08-18，网络/中文/Play Store/多窗口全部验证通过）
+
+## 1. 概述
+
+Waydroid 在 MateBook E 2019（SDM850，arm64，GNOME 48.7 Wayland）上以
+LXC 容器运行 Android 13（Lineage 20，waydroid_arm64 镜像）。
+软件随镜像预装（见第 3 节），Android 镜像首次初始化时下载。
+
+## 2. 内核需求（planck-minimal.config 已包含）
+
+| 功能 | 配置 | 说明 |
+| --- | --- | --- |
+| binder | CONFIG_ANDROID_BINDER_IPC=y、CONFIG_ANDROID_BINDERFS=y、BINDER_DEVICES="binder,hwbinder,vndbinder" | 容器挂载 /dev/binderfs |
+| iptables | NETFILTER、NF_CONNTRACK、NF_NAT、NETFILTER_XTABLES(_LEGACY)、IP_NF_IPTABLES(_LEGACY)、IP_NF_FILTER、IP_NF_MANGLE、IP_NF_NAT、IP_NF_TARGET_MASQUERADE、IP6 同族、XT_TARGET_CHECKSUM、CONFIG_BRIDGE | waydroid-net.sh 强制 iptables-legacy；CHECKSUM 用于 mangle 表 DHCP 规则 |
+| 渲染 | CONFIG_DMABUF_HEAPS=y + SYSTEM + CMA | Android gralloc 需要 /dev/dma_heap |
+| 容器 | CONFIG_VETH=y、CONFIG_FUSE_FS=y、CONFIG_OVERLAY_FS=y（内建） | veth 网络 / lxcfs / overlay rootfs |
+| 内存 | CONFIG_PSI=y | Android lmkd 读 /proc/pressure |
+| 路由 | CONFIG_XFRM=y、CONFIG_XFRM_USER=y、CONFIG_IP_ADVANCED_ROUTER=y、CONFIG_IP_MULTIPLE_TABLES=y、CONFIG_IPV6_MULTIPLE_TABLES=y | netd 策略路由；**注意 6.18 符号是 IPV6_MULTIPLE_TABLES**（IP6_MULTIPLE_TABLES 不存在） |
+| 其他 | CONFIG_NETFILTER_NETLINK(_LOG/_QUEUE)、XT_MATCH_COMMENT/CONNTRACK/OWNER/MULTIPORT、XT_TARGET_MARK/TCPMSS/CT、IP_NF_TARGET_REDIRECT | netd 防火墙/带宽控制 |
+
+## 3. 预装（rootfs 构建集成）
+
+- `scripts/install-waydroid.sh`：从 sid 拉取 4 个 deb（libglibutil1、
+  libgbinder1、python3-gbinder、waydroid 1.6.3）dpkg 安装；
+  依赖（lxc、dnsmasq-base、iptables、nftables）由 packages.list 提供；
+  enable waydroid-container.service；用户加入 waydroid 组。
+- `build-rootfs.sh` 在 install-rime-ice.sh 之后调用。
+- Android 镜像不随镜像分发（system 2.9GB + vendor 0.4GB），首次初始化下载。
+
+## 4. 首次初始化（设备上）
+
+```bash
+# 1) 下载并解压镜像（GAPPS 版，含 Play Store）
+sudo waydroid init -s GAPPS -f
+
+# 2) 启动会话（SSH 场景需用户总线环境）
+sudo bash -c 'nohup runuser -u planck -- env \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+  XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 \
+  XDG_SESSION_TYPE=wayland waydroid session start > /tmp/wd-session.log 2>&1 &'
+
+# 3) 中文语言
+sudo bash -c 'lxc-attach -P /var/lib/waydroid/lxc -n waydroid -- \
+  /system/bin/setprop persist.sys.locale zh-CN; \
+  lxc-attach -P /var/lib/waydroid/lxc -n waydroid -- \
+  /system/bin/settings put system system_locales zh-CN,en-US'
+
+# 4) 多窗口模式（官方方式）
+env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR=/run/user/1000 \
+  WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland \
+  waydroid prop set persist.waydroid.multi_windows true
+# 重启会话生效：waydroid session stop && session start
+
+# 5) 显示 UI
+setsid env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR=/run/user/1000 \
+  WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland waydroid show-full-ui &
+```
+
+## 5. 日常运维
+
+- 状态：`waydroid status`（Session/Container/IP）
+- 容器冻结（FROZEN）：`sudo lxc-unfreeze -P /var/lib/waydroid/lxc -n waydroid`
+  （waydroid suspend_action=freeze，窗口关闭可能触发）
+- 网络：waydroid0 网桥（192.168.240.1/24）+ dnsmasq DHCP + iptables MASQUERADE，
+  由 `/usr/lib/waydroid/data/scripts/waydroid-net.sh start` 配置
+- 容器内执行命令：`sudo lxc-attach -P /var/lib/waydroid/lxc -n waydroid -- <cmd>`
+
+## 6. 排障记录（历史问题与修复）
+
+| 问题 | 根因 | 修复 |
+| --- | --- | --- |
+| 容器起不来，init "Reboot ending" | 内核缺 DMABUF_HEAPS（gralloc 崩）、PSI（lmkd 崩） | 配置补齐（见第 2 节） |
+| hwcomposer "Binder threadpool cannot be shrunk" | 系统级服务连锁崩溃（cgroup 只读 + 缺 PSI 等） | cgroup:rw + PSI；binder 协议 aidl2 无效保持 aidl3 |
+| createProcessGroup Read-only file system | lxc.mount.auto cgroup:ro | 改 cgroup:rw |
+| 容器无默认路由 | netd IPv6 规则失败（IPV6_MULTIPLE_TABLES 缺失） | 内核加 IPV6_MULTIPLE_TABLES |
+| waydroid-net.sh "-I not found" | 设备无 iptables 命令 | apt 装 iptables |
+| 设备重启后 /tmp 清空 | tmpfs | 刷写脚本与内核包需重传 |
+| 刷写包 gzip 损坏 | 前台打包被会话超时中断（65s） | 后台打包并 gzip -t 校验 |
