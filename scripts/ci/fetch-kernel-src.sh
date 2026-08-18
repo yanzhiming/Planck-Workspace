@@ -52,6 +52,11 @@ for p in "$patches"/*.patch; do
 	patch -d "$src" -p1 --forward --batch < "$p"
 	applied=$((applied + 1))
 done
+if find "$src" -name '*.rej' | grep -q .; then
+	echo "error: patch rejects remain (incomplete apply)" >&2
+	find "$src" -name '*.rej' | sed 's/^/    reject: /' >&2
+	exit 1
+fi
 [[ $applied -gt 0 ]] || {
 	echo "error: no patches found in $patches" >&2
 	exit 1
