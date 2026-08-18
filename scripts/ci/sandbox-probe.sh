@@ -53,7 +53,7 @@ int main(void) {
         t("copy_file_range", syscall(SYS_copy_file_range, fd, NULL, fd, NULL, 1, 0));
         t("renameat2", syscall(SYS_renameat2, AT_FDCWD, "/tmp/p2", AT_FDCWD, "/tmp/p3", 0));
     }
-    t("mkdir", syscall(SYS_mkdir, "/tmp/pdir", 0755));
+    t("mkdirat", syscall(SYS_mkdirat, AT_FDCWD, "/tmp/pdir", 0755));
     t("link", syscall(SYS_link, "/tmp/p3", "/tmp/p4"));
     t("symlink", syscall(SYS_symlink, "/tmp/p3", "/tmp/p5"));
     t("mknodat", syscall(SYS_mknodat, AT_FDCWD, "/tmp/pnull", S_IFCHR|0600, makedev(1,3)));
@@ -81,6 +81,21 @@ ln -s a.txt /tmp/tar1/soft; ln /tmp/tar1/a.txt /tmp/tar1/hard
 rm -rf /tmp/tar2 && mkdir /tmp/tar2
 tar xf /tmp/t1.tar -C /tmp/tar2 2>/tmp/tar2.err
 echo "gnu-tar     rc=$? files=$(find /tmp/tar2 2>/dev/null | wc -l) enosys=$(grep -c 'Function not implemented' /tmp/tar2.err)"
+echo "gnu-tar stderr: $(head -3 /tmp/tar2.err | tr '\n' ' ')"
+
+echo "--- xz/zstd tar extraction ---"
+rm -rf /tmp/xz1 /tmp/xz2 && mkdir -p /tmp/xz1 /tmp/xz2
+echo data > /tmp/xz1/f.txt
+(cd /tmp/xz1 && tar cf /tmp/d.tar . && tar cJf /tmp/d.tar.xz . && tar --zstd -cf /tmp/d.tar.zst . 2>/dev/null || true)
+if [ -f /tmp/d.tar.xz ]; then
+    busybox tar xf /tmp/d.tar.xz -C /tmp/xz2 2>/tmp/bx.err
+    echo "busybox-tar-xz rc=$? files=$(find /tmp/xz2 2>/dev/null | wc -l) errs=$(head -1 /tmp/bx.err)"
+fi
+if [ -f /tmp/d.tar.zst ]; then
+    rm -rf /tmp/xz3 && mkdir /tmp/xz3
+    busybox tar xf /tmp/d.tar.zst -C /tmp/xz3 2>/tmp/bz.err
+    echo "busybox-tar-zst rc=$? files=$(find /tmp/xz3 2>/dev/null | wc -l) errs=$(head -1 /tmp/bz.err)"
+fi
 if command -v busybox >/dev/null; then
     rm -rf /tmp/tar3 && mkdir /tmp/tar3
     busybox tar xf /tmp/t1.tar -C /tmp/tar3 2>/tmp/tar3.err
@@ -104,6 +119,22 @@ if command -v dpkg-deb >/dev/null; then
     rm -rf /tmp/deb2 && mkdir /tmp/deb2
     dpkg-deb -x /tmp/probe-test.deb /tmp/deb2 2>/tmp/deb2.err
     echo "dpkg-deb -x rc=$? files=$(find /tmp/deb2 2>/dev/null | wc -l) errs=$(head -2 /tmp/deb2.err | tr '\n' ' ')"
+
+    echo "--- debootstrap-style ar+tar extraction ---"
+    # 手工构造 deb: ar cr with data.tar.xz + control.tar.gz + debian-binary
+    rm -rf /tmp/ar1 /tmp/ar2 && mkdir -p /tmp/ar1 /tmp/ar2
+    echo hi > /tmp/ar1/payload.txt
+    (cd /tmp/ar1 && tar czf /tmp/control.tar.gz --owner=0 --group=0 . && tar cJf /tmp/data.tar.xz --owner=0 --group=0 . && echo "2.0" > /tmp/debian-binary && ar cr /tmp/probe-hand.deb /tmp/debian-binary /tmp/control.tar.gz /tmp/data.tar.xz 2>/tmp/ar.err)
+    echo "ar cr rc=$? errs=$(head -1 /tmp/ar.err)"
+    if [ -f /tmp/probe-hand.deb ]; then
+        cd /tmp/ar2 && ar x /tmp/probe-hand.deb 2>/tmp/arx.err
+        echo "ar x rc=$? members=$(ls /tmp/ar2 | tr '\n' ' ')"
+        busybox tar xf /tmp/ar2/data.tar.xz -C /tmp/ar2 2>/tmp/arx2.err
+        echo "busybox-tar-data.xz rc=$? payload=$(ls /tmp/ar2/payload.txt 2>/dev/null) errs=$(head -1 /tmp/arx2.err)"
+        rm -rf /tmp/ar3 && mkdir /tmp/ar3 && cd /tmp/ar3
+        tar xf /tmp/ar2/data.tar.xz 2>/tmp/arx3.err
+        echo "gnu-tar-data.xz rc=$? payload=$(ls /tmp/ar3/payload.txt 2>/dev/null) errs=$(head -1 /tmp/arx3.err)"
+    fi
 else
     echo "dpkg-deb not installed"
 fi
@@ -119,4 +150,12 @@ mkdir -p /tmp/mnttest
 mount -t tmpfs none /tmp/mnttest 2>&1 | head -1
 umount /tmp/mnttest 2>/dev/null
 ls /dev/loop-control /dev/loop0 2>&1 | head -3
+
+echo "--- chroot probe ---"
+rm -rf /tmp/chr && mkdir -p /tmp/chr/bin /tmp/chr/lib64
+cp /bin/true /tmp/chr/bin/true 2>/dev/null
+ldd /bin/true 2>/dev/null | awk '/=>/ {print $3}' | while read -r lib; do cp "$lib" /tmp/chr/lib64/ 2>/dev/null || true; done
+cp /lib64/ld-linux-x86-64.so.2 /tmp/chr/lib64/ 2>/dev/null || cp /lib/ld-linux-aarch64.so.1 /tmp/chr/lib64/ 2>/dev/null || true
+chroot /tmp/chr /bin/true 2>/tmp/chr.err
+echo "chroot rc=$? errs=$(head -1 /tmp/chr.err)"
 echo "===== probe done ====="
