@@ -48,10 +48,14 @@ if [[ ! -s $tarball ]]; then
 fi
 echo "==> tarball: $tarball ($(du -h "$tarball" | cut -f1))"
 
-echo "==> extracting"
-rm -rf "$src" "/tmp/linux-$version"
-tar -xJf "$tarball" -C /tmp
-mv "/tmp/linux-$version" "$src"
+echo "==> extracting (workspace volume)"
+rm -rf "$src" "$workspace/.kernel-extract"
+mkdir -p "$workspace/.kernel-extract"
+# 解压到工作区挂载卷(容器 /tmp 层在部分节点上文件系统受限,
+# 会出现 open/mkdir 返回 ENOSYS 导致 tar 失败)
+tar --no-same-owner --no-same-permissions -xJf "$tarball" -C "$workspace/.kernel-extract"
+mv "$workspace/.kernel-extract/linux-$version" "$src"
+rm -rf "$workspace/.kernel-extract"
 git -C "$src" init -q
 
 echo "==> applying patches"
