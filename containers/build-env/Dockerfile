@@ -17,7 +17,7 @@ RUN dnf -y install \
         elfutils-libelf-devel openssl-devel \
         gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
         systemd-devel libzstd-devel \
-        debootstrap qemu-user-static curl unzip \
+        debootstrap qemu-user-static curl unzip patch python3 \
         parted util-linux dosfstools e2fsprogs \
         rsync cpio perl \
     && dnf clean all \
