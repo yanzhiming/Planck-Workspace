@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
 # CI 专用: 准备内核源码树 planck-kernel/src/
-#   1. 下载上游 linux tarball（优先 ${KERNEL_MIRROR}，回退 kernel.org）
-#   2. 解压到 planck-kernel/src/
-#   3. 依次应用 planck-kernel/patches/*.patch（不含 legacy/）
-#   4. git init，满足仓库脚本对 src/.git 的要求
+#   1. git clone 上游 linux stable 仓库(指定版本 tag, 深度 1)
+#      - CNB 容器(疑似 gVisor 沙箱)对 tar 解压的 open/mkdir 返回
+#        ENOSYS, 无法解压 tarball, 故改用 git 传输
+#   2. 依次应用 planck-kernel/patches/*.patch（不含 legacy/）
 #
 # 环境变量:
 #   KERNEL_VERSION  内核版本（x.y.z），默认 6.18.2
