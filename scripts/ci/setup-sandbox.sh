@@ -39,7 +39,7 @@ if command -v busybox >/dev/null; then
 	new=()
 	for a in "${args[@]}"; do
 		case "$a" in
-			-x*|-t*) is_extract=1; a="-xf" ;;
+			-x*|-t*|x*|t*) is_extract=1; a="-xf" ;;
 		esac
 		new+=("$a")
 	done
