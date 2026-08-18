@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# CI 专用: 完整构建编排(内核 -> 双 rootfs -> 双镜像)。
+# 在 CNB arm64 构建节点上原生执行(无需 QEMU 模拟)。
+
+set -euo pipefail
+
+workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$workspace"
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "==> [1/6] 内核源码"
+bash scripts/ci/fetch-kernel-src.sh
+
+echo "==> [2/6] 内核构建"
+# arm64 原生节点: 不交叉编译
+export CROSS_COMPILE=""
+make -C planck-kernel build
+make -C planck-kernel package
+
+echo "==> [3/6] 基础 rootfs"
+make -C planck-debian rootfs
+
+echo "==> [4/6] Waydroid rootfs(副本 + 软件 + 镜像内嵌)"
+rm -rf planck-debian/build/rootfs-waydroid
+cp -a planck-debian/build/rootfs planck-debian/build/rootfs-waydroid
+ROOTFS_DIR=planck-debian/build/rootfs-waydroid bash planck-debian/scripts/install-waydroid.sh planck-debian/build/rootfs-waydroid
+bash scripts/ci/fetch-waydroid-images.sh planck-debian/build/waydroid-images
+install -d planck-debian/build/rootfs-waydroid/var/lib/waydroid/images
+install -m 0644 planck-debian/build/waydroid-images/system.img planck-debian/build/waydroid-images/vendor.img planck-debian/build/rootfs-waydroid/var/lib/waydroid/images/
+
+echo "==> [5/6] 双镜像构建"
+scripts/build-image.sh
+ROOTFS_DIR=planck-debian/build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G scripts/build-image.sh
+
+echo "==> [6/6] 产物汇总"
+mkdir -p build/release
+cp -a planck-kernel/build/artifacts/*.tar.zst* build/release/ 2>/dev/null || true
+cp -a planck-kernel/build/planck-kernel-*.tar.zst* build/release/ 2>/dev/null || true
+cp -a planck-debian/build/planck-debian-trixie-arm64.img* build/release/
+cp -a planck-debian/build/planck-debian-trixie-arm64-waydroid.img* build/release/
+ls -la build/release/
+echo "==> build complete"

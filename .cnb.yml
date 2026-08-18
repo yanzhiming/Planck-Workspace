@@ -1,0 +1,87 @@
+# CNB 云原生构建流水线配置
+# 语法参考: https://docs.cnb.cool/zh/build/grammar.html
+#
+# 触发规则:
+#   main 分支 push  → 工作区校验流水线(脚本语法与关键输入检查)
+#   任意 tag 推送     → 发布版本流水线(arm64 构建节点原生构建):
+#                       1. 内核源码 + 补丁, 原生编译 arm64 内核并打包
+#                       2. 基础 rootfs(debootstrap 原生 arm64, 无 QEMU)
+#                       3. Waydroid rootfs(副本 + waydroid 软件 + 从
+#                          ota.waydro.id 下载 Android 镜像内嵌)
+#                       4. 双镜像(基础版 8G + Waydroid 版 12G)
+#                       5. 创建/更新 Release, 上传内核与镜像附件
+#
+# 发布方式: 推送版本 tag, 如
+#   git tag v0.1.0 && git push origin v0.1.0
+
+main:
+  push:
+    - name: 工作区校验
+      runner:
+        cpus: 2
+      git:
+        submodules: false
+      stages:
+        - name: 脚本语法检查
+          script: |
+            set -e
+            failed=0
+            for f in $(find . -name '*.sh' \
+                -not -path './.git/*' -not -path '*/build/*' \
+                -not -path './planck-kernel/src/*'); do
+              if ! bash -n "$f" 2>/dev/null; then
+                echo "syntax error: $f"
+                failed=1
+              fi
+            done
+            echo "syntax check: $([ $failed -eq 0 ] && echo ok || echo failed)"
+            exit $failed
+        - name: 关键输入检查
+          script: |
+            set -e
+            test -f planck-kernel/config/planck-minimal.config
+            test -f planck-kernel/patches/0001-arm64-qcom-add-Huawei-MateBook-E-2019-Planck-support.patch
+            test -f planck-debian/firmware/SHA256SUMS
+            test -f containers/build-env/Dockerfile
+            test -f scripts/ci/build-full.sh
+            echo "inputs: ok"
+
+$:
+  tag_push:
+    - name: 发布完整镜像
+      runner:
+        tags: cnb:arch:arm64:v8
+        cpus: 16
+      docker:
+        build:
+          dockerfile: containers/build-env/Dockerfile
+          by: containers/build-env/Dockerfile
+          versionBy: containers/build-env/Dockerfile
+      git:
+        submodules: false
+      env:
+        KERNEL_VERSION: "6.18.2"
+      stages:
+        - name: 完整构建(内核+双镜像)
+          script: |
+            set -e
+            bash scripts/ci/build-full.sh
+        - name: 生成发布说明
+          script: bash scripts/ci/release-notes.sh
+        - name: 发布 Release
+          jobs:
+            - name: 创建或更新 Release
+              type: git:release
+              options:
+                latest: true
+                descriptionFromFile: RELEASE_NOTES.md
+            - name: 上传构建产物到 Release
+              image: cnbcool/attachments:latest
+              settings:
+                attachments:
+                  - "./planck-kernel/build/planck-kernel-*.tar.zst"
+                  - "./planck-kernel/build/planck-kernel-*.sha256"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.sha256"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.sha256"
