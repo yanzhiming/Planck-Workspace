@@ -35,11 +35,18 @@ echo "==> [5/6] 双镜像构建"
 scripts/build-image.sh
 ROOTFS_DIR=planck-debian/build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G scripts/build-image.sh
 
-echo "==> [6/6] 产物汇总"
+echo "==> [6/6] 产物汇总与压缩"
 mkdir -p build/release
-cp -a planck-kernel/build/artifacts/*.tar.zst* build/release/ 2>/dev/null || true
 cp -a planck-kernel/build/planck-kernel-*.tar.zst* build/release/ 2>/dev/null || true
-cp -a planck-debian/build/planck-debian-trixie-arm64.img* build/release/
-cp -a planck-debian/build/planck-debian-trixie-arm64-waydroid.img* build/release/
+for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
+  src="planck-debian/build/$img.img"
+  dst="build/release/$img.img.tar.zst"
+  echo "==> compressing $img"
+  tar --zstd -cf "$dst" -C planck-debian/build "$img.img"
+  sha256sum "$dst" > "$dst.sha256"
+  ls -la "$dst"
+done
+cp -a planck-debian/build/planck-debian-trixie-arm64.img.sha256 build/release/ 2>/dev/null || true
+cp -a planck-debian/build/planck-debian-trixie-arm64-waydroid.img.sha256 build/release/ 2>/dev/null || true
 ls -la build/release/
 echo "==> build complete"

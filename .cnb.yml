@@ -81,7 +81,7 @@ $:
                 attachments:
                   - "./planck-kernel/build/planck-kernel-*.tar.zst"
                   - "./planck-kernel/build/planck-kernel-*.sha256"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.sha256"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.sha256"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.tar.zst"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.tar.zst.sha256"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.tar.zst"
+                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.tar.zst.sha256"
