@@ -19,14 +19,11 @@ if command -v busybox >/dev/null; then
 	fi
 fi
 if command -v busybox >/dev/null && [[ -x /usr/bin/tar.gnu ]]; then
-	for p in /usr/sbin/tar /bin/tar /sbin/tar; do
-		if [[ -f $p || -L $p ]] && [[ "$(readlink -f "$p" 2>/dev/null || true)" != /usr/bin/tar ]]; then
-			rm -f "$p"
-		fi
-	done
-	ln -sf /usr/bin/tar /usr/sbin/tar 2>/dev/null || true
-	ln -sf /usr/bin/tar /bin/tar 2>/dev/null || true
-	ln -sf /usr/bin/tar /sbin/tar 2>/dev/null || true
+	# 只处理 /usr/sbin/tar(Fedora usrmerge 下 /bin、/sbin 是目录符号链接,
+	# 对 /bin/tar 做 ln 会落到 /usr/bin 下形成自环)。/usr/sbin 是真实目录,
+	# 其中可能残留 GNU tar 硬链接, 删除后链接到 wrapper。
+	rm -f /usr/sbin/tar
+	ln -s /usr/bin/tar /usr/sbin/tar
 	cat > /usr/bin/tar <<'WRAPPER_EOF'
 	#!/bin/bash
 	set -uo pipefail

@@ -55,7 +55,7 @@ int main(void) {
     }
     t("mkdirat", syscall(SYS_mkdirat, AT_FDCWD, "/tmp/pdir", 0755));
     t("linkat", syscall(SYS_linkat, AT_FDCWD, "/tmp/p3", AT_FDCWD, "/tmp/p4", 0));
-    t("symlink", syscall(SYS_symlink, "/tmp/p3", "/tmp/p5"));
+    t("symlinkat", syscall(SYS_symlinkat, AT_FDCWD, "/tmp/p3", AT_FDCWD, "/tmp/p5"));
     t("mknodat", syscall(SYS_mknodat, AT_FDCWD, "/tmp/pnull", S_IFCHR|0600, makedev(1,3)));
     errno = 0;
     int tfd = open("/tmp", O_TMPFILE|O_RDWR, 0644);
@@ -154,14 +154,14 @@ ls /dev/loop-control /dev/loop0 2>&1 | head -3
 
 echo "--- chroot probe ---"
 rm -rf /tmp/chr && mkdir -p /tmp/chr
-cp /bin/busybox /tmp/chr/bb 2>/dev/null
-if [ -x /tmp/chr/bb ]; then
+cp /bin/busybox /tmp/chr/busybox 2>/dev/null
+if [ -x /tmp/chr/busybox ]; then
 	ldd /bin/busybox 2>/dev/null | awk '/=>/ {print $3}' | while read -r lib; do
 		[ -n "$lib" ] && { mkdir -p "/tmp/chr$(dirname "$lib")"; cp "$lib" "/tmp/chr$lib" 2>/dev/null || true; }
 	done
 	LD=$(ldd /bin/busybox 2>/dev/null | awk '/ld-linux/ {print $1}')
 	[ -n "$LD" ] && { mkdir -p "/tmp/chr$(dirname "$LD")"; cp "$LD" "/tmp/chr$LD" 2>/dev/null || true; }
-	chroot /tmp/chr /bb echo chroot-ok 2>/tmp/chr.err
+	chroot /tmp/chr /busybox echo chroot-ok 2>/tmp/chr.err
 	echo "chroot-busybox rc=$? out=$(head -1 /tmp/chr.err)"
 else
 	echo "chroot probe: busybox copy failed"
