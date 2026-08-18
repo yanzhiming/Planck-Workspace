@@ -60,7 +60,18 @@ setsid env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR
   WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland waydroid show-full-ui &
 ```
 
-## 5. 日常运维
+## 5. 桌面集成（应用快捷方式与文件夹）
+
+- waydroid 1.6.3 在会话启动时自动为容器内已装应用生成快捷方式
+  （~/.local/share/applications/waydroid-<包名>.desktop，中文名 +
+  真实图标 + `Categories=X-WayDroid-App`），应用装/卸后随会话
+  刷新自动更新。
+- GNOME 应用文件夹自动归类：dconf 中配置 `Android 应用` 文件夹
+  （categories=['X-WayDroid-App']，见 30-planck-shell），所有
+  waydroid 快捷方式自动收纳，无需逐个列应用名。
+- 手动启动应用：`waydroid app launch <包名>`。
+
+## 6. 日常运维
 
 - 状态：`waydroid status`（Session/Container/IP）
 - 容器冻结（FROZEN）：`sudo lxc-unfreeze -P /var/lib/waydroid/lxc -n waydroid`
@@ -69,7 +80,7 @@ setsid env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR
   由 `/usr/lib/waydroid/data/scripts/waydroid-net.sh start` 配置
 - 容器内执行命令：`sudo lxc-attach -P /var/lib/waydroid/lxc -n waydroid -- <cmd>`
 
-## 6. 排障记录（历史问题与修复）
+## 7. 排障记录（历史问题与修复）
 
 | 问题 | 根因 | 修复 |
 | --- | --- | --- |
