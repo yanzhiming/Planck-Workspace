@@ -42,6 +42,36 @@ DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "$qemu" /usr/bin/apt-get install
 # install the sid .deb files (same suite as the rootfs tools, versions pinned)
 chroot "$rootfs" "$qemu" /usr/bin/dpkg -i "$tmp"/*.deb
 
+# disable waydroid's own desktop-file generator: it hides system apps
+# (NoDisplay) and corrupts files on reload; desktop files are managed by
+# scripts/waydroid-gen-desktops.sh instead
+python3 - "$rootfs" <<'PYPATCH'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1]) / 'usr/lib/waydroid/tools/services/user_manager.py' 
+s = p.read_text()
+old1 = '''            appsList = platformService.getAppsInfo()
+            for app in appsList:
+                updateDesktopFile(app)'''
+new1 = '''            appsList = platformService.getAppsInfo()
+            # Planck: desktop files managed by waydroid-gen-desktops.sh
+            # for app in appsList:
+            #     updateDesktopFile(app)'''
+assert old1 in s
+s = s.replace(old1, new1, 1)
+old2 = '''            else:
+                appInfo = platformService.getAppInfo(packageName)
+                updateDesktopFile(appInfo)'''
+new2 = '''            else:
+                pass  # Planck: desktop files managed by waydroid-gen-desktops.sh'''
+assert old2 in s
+s = s.replace(old2, new2, 1)
+p.write_text(s)
+PYPATCH
+
+# desktop regeneration script
+install -d "$rootfs/usr/local/bin"
+install -m 0755 "$PROJECT_DIR/scripts/waydroid-gen-desktops.sh" "$rootfs/usr/local/bin/waydroid-gen-desktops"
+
 # make sure the container service is enabled and the user can talk to it
 chroot "$rootfs" "$qemu" /usr/bin/systemctl enable waydroid-container.service >/dev/null 2>&1 || true
 chroot "$rootfs" "$qemu" /usr/sbin/usermod -aG waydroid "$ROOTFS_USER" 2>/dev/null || true

@@ -7,7 +7,7 @@ favorite-apps=['org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.
 power-button-action='nothing'
 
 [org/gnome/desktop/app-folders]
-folder-children=['Utilities', 'System', 'WPSOffice', 'Android']
+folder-children=['Utilities', 'System', 'AndroidSystem', 'Android', 'WPSOffice']
 
 [org/gnome/desktop/app-folders/folders/Utilities]
 name='实用工具'
@@ -18,6 +18,11 @@ apps=['org.gnome.Weather.desktop', 'org.gnome.clocks.desktop', 'simple-scan.desk
 name='系统'
 translate=false
 apps=['org.gnome.Settings.desktop', 'nm-connection-editor.desktop', 'org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'im-config.desktop', 'org.freedesktop.IBus.Setup.desktop', 'org.gnome.Logs.desktop', 'org.gnome.tweaks.desktop', 'org.gnome.SystemMonitor.desktop', 'org.freedesktop.MalcontentControl.desktop', 'com.mattjakeman.ExtensionManager.desktop']
+
+[org/gnome/desktop/app-folders/folders/AndroidSystem]
+name='Android 系统'
+translate=false
+categories=['X-WayDroid-System']
 
 [org/gnome/desktop/app-folders/folders/Android]
 name='Android 应用'

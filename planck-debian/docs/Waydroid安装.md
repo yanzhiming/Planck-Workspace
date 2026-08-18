@@ -62,13 +62,22 @@ setsid env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR
 
 ## 5. 桌面集成（应用快捷方式与文件夹）
 
-- waydroid 1.6.3 在会话启动时自动为容器内已装应用生成快捷方式
-  （~/.local/share/applications/waydroid-<包名>.desktop，中文名 +
-  真实图标 + `Categories=X-WayDroid-App`），应用装/卸后随会话
-  刷新自动更新。
-- GNOME 应用文件夹自动归类：dconf 中配置 `Android 应用` 文件夹
-  （categories=['X-WayDroid-App']，见 30-planck-shell），所有
-  waydroid 快捷方式自动收纳，无需逐个列应用名。
+- waydroid 自带的快捷方式生成器已禁用（install-waydroid.sh patch）：
+  它会隐藏系统应用（NoDisplay）并在重载时损坏文件。桌面文件由
+  `scripts/waydroid-gen-desktops.sh`（设备端
+  /usr/local/bin/waydroid-gen-desktops）统一生成：从
+  `waydroid app list` 读取应用（中文名 + 真实图标），按
+  system_apps 清单分类打 `Categories`。
+- GNOME 应用文件夹（30-planck-shell 配置，自动归类）：
+  - `Android 系统`（categories=['X-WayDroid-System']）：
+    waydroid 内置 + Google 预装（设置/浏览器/文件/图库/时钟/
+    相机/录音机/音乐/日历/Play 商店/通讯录/电话/信息等）
+  - `Android 应用`（categories=['X-WayDroid-App']）：用户安装
+    （微信/应用宝/输入法等）
+  - 顺序：Utilities → System → Android 系统 → Android 应用 →
+    WPSOffice
+- 安装/卸载 Android 应用后重新生成：
+  `waydroid-gen-desktops`（需 waydroid session 运行中）。
 - 手动启动应用：`waydroid app launch <包名>`。
 
 ## 6. 日常运维
