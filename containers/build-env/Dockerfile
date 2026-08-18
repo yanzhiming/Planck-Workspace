@@ -12,12 +12,9 @@ ARG FEDORA_VERSION=44
 FROM fedora:${FEDORA_VERSION}
 
 # CNB 沙箱(宿主内核 5.4)下 GNU tar 用 openat2 解包子目录文件会 ENOSYS,
-# 解压类操作必须走 busybox tar(wrapper 见 tar-wrapper.sh)。
+# 解压类操作必须走 busybox tar(由 scripts/ci/setup-sandbox.sh 在 CI 中
+# 动态生成 wrapper 并前置 PATH, 见 build-full.sh)。
 # 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径(busybox tar 可解 xz)。
-COPY tar-wrapper.sh /usr/local/bin/tar-wrapper.sh
-RUN chmod 0755 /usr/local/bin/tar-wrapper.sh && \
-    ln -sf /usr/local/bin/tar-wrapper.sh /usr/local/bin/tar
-
 RUN dnf -y install \
         make bash coreutils git tar zstd bc \
         flex bison kmod \

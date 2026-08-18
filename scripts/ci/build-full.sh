@@ -14,7 +14,9 @@ export DEBIAN_FRONTEND=noninteractive
 export JOBS=16
 export ZSTD_CLEVEL=19
 
-echo "==> [0/6] 沙箱能力探测"
+echo "==> [0/6] 沙箱适配(busybox tar wrapper)"
+bash scripts/ci/setup-sandbox.sh
+echo "==> 沙箱能力探测"
 bash scripts/ci/sandbox-probe.sh || echo "probe failed (non-fatal)"
 
 echo "==> [1/6] 内核源码"
