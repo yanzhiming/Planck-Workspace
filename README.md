@@ -212,7 +212,7 @@ Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay
 - ALSA UCM2：`usr/share/alsa/ucm2/Qualcomm/sdm850/`（HUAWEI-PAK_AL09）
 - udev：rmtfs 分区规则（`services/udev/rules.d/99-planck-rmtfs.rules`）
 - 其余：modules-load.d、journald 调试、logind、SSH、flatpak Flathub、GJS OSK
-  虚拟键盘扩展（`assets/gnome-shell-extensions/gjsosk-planck/`）
+  虚拟键盘扩展（`assets/gnome-shell-extensions/gjsosk@planck/`）
 
 ## 快速使用
 
