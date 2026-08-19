@@ -31,7 +31,15 @@ else
 fi
 
 library_flags=()
-linker_flags=(-fno-link-libatomic)
+linker_flags=()
+# qrtr/rmtfs 使用 __atomic 内建: GCC 16 默认链接 -latomic_asneeded
+# (多数 sysroot 没有该库), 需 -fno-link-libatomic 禁用;
+# GCC 14 不认该选项, 但会自动链接标准 -latomic(Debian 提供)。
+# 用 -fsyntax-only 探测(无需 sysroot/链接): GCC 16 接受该选项,
+# GCC 14 报 unrecognized -> 不加, 链接时 gcc 14 自动 -latomic(Debian 有)。
+if printf 'int main(void){return 0;}\n' | "$cc" -fno-link-libatomic -x c - -fsyntax-only - 2>/dev/null; then
+	linker_flags+=(-fno-link-libatomic)
+fi
 if [[ -n $SYSROOT ]]; then
 	library_flags+=("-L$SYSROOT/usr/lib/aarch64-linux-gnu" "-L$SYSROOT/lib/aarch64-linux-gnu")
 	linker_flags+=("-B$SYSROOT/usr/lib/aarch64-linux-gnu/")
