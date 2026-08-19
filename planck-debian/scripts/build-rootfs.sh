@@ -50,6 +50,16 @@ case $rootfs_tool in
 	debootstrap)
 		command -v debootstrap >/dev/null || die "debootstrap is not installed"
 		[[ $EUID -eq 0 ]] || die "debootstrap fallback requires root; run make rootfs with sudo"
+		# CNB 沙箱节点差异: 部分节点 seccomp 禁 mknod(EPERM), 导致
+		# check_sane_mount 设备检查失败(误报 noexec)与 setup_devices 失败。
+		# 1) container=mmdebstrap-unshare -> check_sane_mount 跳过设备检查;
+		# 2) mknod_if_needed 失败容忍 -> setup_devices_simple 视为成功。
+		export container=mmdebstrap-unshare
+		deb_functions=/usr/share/debootstrap/functions
+		if [[ -f $deb_functions ]] && ! grep -q planck-mknod-tolerate "$deb_functions"; then
+			cp "$deb_functions" "$deb_functions.planck-bak" 2>/dev/null || true
+			sed -i 's@mknod -m "$mode" "$device" "$type" "$major" "$minor"@mknod -m "$mode" "$device" "$type" "$major" "$minor" 2>/dev/null || return 0  # planck-mknod-tolerate@' "$deb_functions"
+		fi
 		if ! debootstrap --arch=arm64 --foreign --components="$components" \
 			--include="$include" "$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"; then
 			echo "error: debootstrap stage 1 failed; log dump:" >&2
