@@ -85,7 +85,17 @@ if [[ $rootfs_tool == debootstrap ]]; then
 		echo "--- chroot exec test ---" >&2
 		chroot "$ROOTFS_DIR" /usr/bin/dpkg --version 2>&1 | head -2 || echo "dpkg exec FAILED rc=$?"
 		echo "--- python posix_spawn test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"])' 2>&1 | head -4 || echo "posix_spawn FAILED"
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"])' 2>&1 | tail -5
+		echo "--- python Popen test ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; r=subprocess.run(["/usr/bin/dpkg","--version"],capture_output=True); print("Popen rc", r.returncode, r.stdout[:40])' 2>&1 | tail -3
+		echo "--- python fork+exec test ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; p=os.fork(); (os.execv("/usr/bin/dpkg",["dpkg","--version"])) if p==0 else os.waitpid(p,0)' 2>&1 | tail -3
+		echo "--- python posix_spawnp test ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawnp("dpkg", ["dpkg", "--version"])' 2>&1 | tail -3
+		echo "--- python subprocess posix_spawn flag ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; print("_USE_POSIX_SPAWN=", subprocess._USE_POSIX_SPAWN)' 2>&1 | tail -2
+		echo "--- glibc clone3 probe ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; print(os.sysconf("SC_CLK_TCK"))' 2>&1 | tail -1
 		echo "--- suite-script 1755-1780 ---" >&2
 		sed -n '1755,1780p' "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
 		echo "--- suite-script line count ---" >&2
