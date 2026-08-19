@@ -85,6 +85,17 @@ if [[ $rootfs_tool == debootstrap ]]; then
 			sed -i '1i import subprocess; subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround' "$ROOTFS_DIR/usr/share/python3/debpython/files.py"
 			echo "patched files.py to disable posix_spawn" >&2
 		fi
+		# 全局修复: sitecustomize 对所有 python 脚本生效(apt postinst 等),
+		# 避免 waydroid/lxc 等安装脚本再次踩 posix_spawn。
+		for pyver in "$ROOTFS_DIR"/usr/lib/python3.*; do
+			if [[ -d $pyver && ! -f $pyver/sitecustomize.py ]]; then
+				cat > "$pyver/sitecustomize.py" <<'SITE_EOF'
+import subprocess
+subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround
+SITE_EOF
+				echo "added sitecustomize.py to $(basename "$pyver")" >&2
+			fi
+		done
 		# 重跑 second-stage 时 x_feign_install 会再次向 status 追加包条目,
 		# 导致 dpkg 报 multiple instances。patch chroot 内 debian-common 使其幂等。
 		dc="$ROOTFS_DIR/debootstrap/debian-common"

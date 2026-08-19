@@ -40,8 +40,8 @@ install -d planck-debian/build/rootfs-waydroid/var/lib/waydroid/images
 install -m 0644 planck-debian/build/waydroid-images/system.img planck-debian/build/waydroid-images/vendor.img planck-debian/build/rootfs-waydroid/var/lib/waydroid/images/
 
 echo "==> [5/6] 双镜像构建"
-scripts/build-image.sh
-ROOTFS_DIR=planck-debian/build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G scripts/build-image.sh
+planck-debian/scripts/build-image.sh
+ROOTFS_DIR=planck-debian/build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G planck-debian/scripts/build-image.sh
 
 echo "==> [6/6] 产物汇总与压缩"
 mkdir -p build/release
