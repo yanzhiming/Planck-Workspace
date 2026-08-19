@@ -35,8 +35,13 @@ if [[ -d $src/.git ]]; then
 	# (patch --forward 对已应用补丁自动跳过, 新补丁生效)。
 	echo "    kernel source cached, skipping clone"
 else
-	rm -rf "$src"
-	mkdir -p "$kernel"
+	# $src 可能是 CNB volume 挂载点(首次为空, 不可删除, rm 会 EBUSY):
+	# 清空其内容而不是删除目录本身, 然后直接 clone 进该目录。
+	if [[ -d $src ]]; then
+		find "$src" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+	else
+		mkdir -p "$kernel"
+	fi
 	for url in 	"$git_mirror/linux-stable.git" 	"https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"; do
 		echo "==> clone: $url"
 		if git clone --depth 1 --branch "$tag" "$url" "$src" 2>/dev/null; then
