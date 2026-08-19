@@ -72,6 +72,18 @@ if [[ $rootfs_tool == debootstrap ]]; then
 		echo "--- dpkg binary locations ---" >&2
 		ls -la "$ROOTFS_DIR/usr/bin/dpkg"* "$ROOTFS_DIR/usr/sbin/dpkg"* "$ROOTFS_DIR/bin/dpkg"* 2>&1 | head -8
 		find "$ROOTFS_DIR" -maxdepth 4 -name "dpkg*" 2>/dev/null | head -10
+		echo "--- usrmerge structure ---" >&2
+		ls -ld "$ROOTFS_DIR/bin" "$ROOTFS_DIR/lib" "$ROOTFS_DIR/sbin" "$ROOTFS_DIR/usr/bin" "$ROOTFS_DIR/usr/lib" 2>&1
+		readlink "$ROOTFS_DIR/bin" "$ROOTFS_DIR/lib" "$ROOTFS_DIR/sbin" 2>/dev/null || true
+		echo "--- dpkg file details ---" >&2
+		ls -la "$ROOTFS_DIR/usr/bin/dpkg" 2>&1
+		file "$ROOTFS_DIR/usr/bin/dpkg" 2>&1 | head -1
+		stat -c "%i %n" "$ROOTFS_DIR/usr/bin/dpkg" "$ROOTFS_DIR/bin/dpkg" 2>&1
+		echo "--- ld-linux ---" >&2
+		ls -la "$ROOTFS_DIR/lib/ld-linux-aarch64.so.1" "$ROOTFS_DIR/usr/lib/ld-linux-aarch64.so.1" 2>&1
+		echo "--- dpkg runs? ---" >&2
+		chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" /usr/bin/dpkg --version 2>&1 | head -2 || true
+		chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" /bin/sh -c 'ls -la /usr/bin/dpkg; /usr/bin/dpkg --version' 2>&1 | head -4 || true
 		echo "--- suite-script 1755-1780 ---" >&2
 		sed -n '1755,1780p' "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
 		echo "--- suite-script line count ---" >&2
