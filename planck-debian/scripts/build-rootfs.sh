@@ -188,5 +188,5 @@ ln -sfn /lib/systemd/system/graphical.target \
 release=$(<"$ROOTFS_DIR/boot/kernel.release")
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
 	"${CHROOT_QEMU[@]}" /bin/sh /usr/sbin/update-initramfs -c -k "$release"
-rm -f "$qemu_in_rootfs"
+if [[ -n ${qemu_in_rootfs:-} ]]; then rm -f "$qemu_in_rootfs"; fi
 printf 'rootfs build complete\nrootfs: %s\n' "$ROOTFS_DIR"
