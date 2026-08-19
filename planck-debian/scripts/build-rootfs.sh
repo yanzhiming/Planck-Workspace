@@ -69,6 +69,15 @@ if [[ $rootfs_tool == debootstrap ]]; then
 		"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
 		echo "error: debootstrap stage 2 failed; log dump:" >&2
 		tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
+		echo "--- dpkg binary locations ---" >&2
+		ls -la "$ROOTFS_DIR/usr/bin/dpkg"* "$ROOTFS_DIR/usr/sbin/dpkg"* "$ROOTFS_DIR/bin/dpkg"* 2>&1 | head -8
+		find "$ROOTFS_DIR" -maxdepth 4 -name "dpkg*" 2>/dev/null | head -10
+		echo "--- suite-script 1755-1780 ---" >&2
+		sed -n '1755,1780p' "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
+		echo "--- suite-script line count ---" >&2
+		wc -l "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
+		echo "--- debootstrap dir ---" >&2
+		ls -la "$ROOTFS_DIR/debootstrap/" 2>/dev/null | head -12
 		exit 1
 	fi
 fi
