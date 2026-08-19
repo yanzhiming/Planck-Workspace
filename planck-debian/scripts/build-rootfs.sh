@@ -85,6 +85,23 @@ if [[ $rootfs_tool == debootstrap ]]; then
 			sed -i '1i import subprocess; subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround' "$ROOTFS_DIR/usr/share/python3/debpython/files.py"
 			echo "patched files.py to disable posix_spawn" >&2
 		fi
+		# 重跑 second-stage 时 x_feign_install 会再次向 status 追加包条目,
+		# 导致 dpkg 报 multiple instances。patch chroot 内 debian-common 使其幂等。
+		dc="$ROOTFS_DIR/debootstrap/debian-common"
+		if [[ -f $dc ]] && ! grep -q planck-feign-idempotent "$dc"; then
+			python3 - "$dc" <<'FEIGN_EOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+marker = 'x_feign_install () {'
+assert marker in s, 'x_feign_install not found'
+guard = '''\tx_feign_install () {\n\t\tlocal pkg="$1"\n\t\t# planck-feign-idempotent: 重跑时避免 status 重复条目\n\t\tif grep -q "^Package: $pkg$" "$TARGET/var/lib/dpkg/status"; then\n\t\t\treturn 0\n\t\tfi'''
+new = 'x_feign_install () {\n\t\tlocal pkg="$1"\n\t\t# planck-feign-idempotent: 重跑时避免 status 重复条目\n\t\tif grep -q "^Package: $pkg$" "$TARGET/var/lib/dpkg/status"; then\n\t\t\treturn 0\n\t\tfi'
+s = s.replace(marker, new, 1)
+open(p, 'w').write(s)
+print('patched debian-common feign idempotent')
+FEIGN_EOF
+		fi
 		if DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
 			"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
 			echo "stage 2 retry succeeded" >&2
