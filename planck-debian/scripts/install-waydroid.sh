@@ -46,13 +46,15 @@ done
 
 # runtime dependencies that come from the trixie suite
 DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get update -qq >/dev/null
-DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables >/dev/null
+DEBIAN_FRONTEND=noninteractive chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get install -y -qq   lxc dnsmasq-base iptables nftables python3-dbus >/dev/null
 
 # install the sid .deb files (copy into rootfs first; chroot cannot see
 # the host temp dir)
 install -d "$rootfs/tmp/waydroid-debs"
 install -m 0644 "$tmp"/*.deb "$rootfs/tmp/waydroid-debs/"
-chroot "$rootfs" "${CHROOT_QEMU[@]}" /bin/sh -c 'dpkg -i /tmp/waydroid-debs/*.deb' 
+# dpkg -i 可能因依赖顺序失败(waydroid 依赖 python3-dbus 等, 已在上方安装);
+# 失败不中断, 由随后的 apt-get install -f 补全并配置。
+chroot "$rootfs" "${CHROOT_QEMU[@]}" /bin/sh -c 'dpkg -i /tmp/waydroid-debs/*.deb || true'
 chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/apt-get install -f -y
 rm -rf "$rootfs/tmp/waydroid-debs"
 
