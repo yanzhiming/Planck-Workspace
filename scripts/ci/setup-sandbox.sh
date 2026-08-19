@@ -1,12 +1,16 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 #
 # CNB 沙箱适配: 宿主内核 5.4 缺 openat2, GNU tar 1.35 解压子目录文件
 # 报 ENOSYS(Function not implemented); busybox tar 用经典 syscall 正常。
-# 本脚本生成 /usr/local/bin/tar wrapper:
-#   解压类(-x*/-t*) -> busybox tar(-xaf 归一为 -xf; data.tar.zst 先 zstd 解码)
-#   创建类(-cf、-I zstd) -> GNU tar
+# 本脚本生成 /usr/bin/tar wrapper:
+#   解压类(-x*/-t*/x*/t*) -> busybox tar(先解码 data.tar.{xz,zst,gz,bz2})
+#   创建类(-cf、-I zstd) -> GNU tar(/usr/bin/tar.gnu)
 # 并隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径。
+#
+# 注意: wrapper 内容必须顶格写入(无 tab 前缀): 首行 shebang 前不能有
+# 空白, 否则内核不识别 shebang, Debian 的 /bin/sh(dash)会因数组语法
+# 报错("Syntax error: '(' unexpected")。
 
 set -uo pipefail
 
@@ -30,46 +34,50 @@ if command -v busybox >/dev/null; then
 		rm -f /usr/sbin/tar
 		ln -s /usr/bin/tar /usr/sbin/tar
 	fi
+fi
+
+if command -v busybox >/dev/null && [[ -x /usr/bin/tar.gnu ]]; then
+	# wrapper 内容顶格(首行 shebang 必须无前导空白; 见文件头注释)。
 	cat > /usr/bin/tar <<'WRAPPER_EOF'
-	#!/bin/bash
-	set -uo pipefail
+#!/bin/bash
+set -uo pipefail
 
-	args=("$@")
-	is_extract=0
-	new=()
-	for a in "${args[@]}"; do
-		case "$a" in
-			-x*|-t*|x*|t*) is_extract=1; a="-xf" ;;
-		esac
-		new+=("$a")
-	done
+args=("$@")
+is_extract=0
+new=()
+for a in "${args[@]}"; do
+	case "$a" in
+		-x*|-t*|x*|t*) is_extract=1; a="-xf" ;;
+	esac
+	new+=("$a")
+done
 
-	if [[ $is_extract -eq 1 ]]; then
-		# Debian busybox 未编译 xz/zstd 支持("short read"), 需要先把
-		# debootstrap ar 路径的 data.tar.* 压缩流解码为纯 tar。
-		for ((i = 0; i < ${#new[@]}; i++)); do
-			case "${new[$i]}" in
-				data.tar.xz|data.tar.zst|data.tar.gz|data.tar.bz2)
-					dec=/tmp/data.tar.dec
-					rm -f "$dec"
-					case "${new[$i]}" in
-						*.zst) zstd -q -d -f "${new[$i]}" -o "$dec" 2>/dev/null ;;
-						*.xz)  xz -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
-						*.gz)  gzip -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
-						*.bz2) bzip2 -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
-					esac
+if [[ $is_extract -eq 1 ]]; then
+	# Debian busybox 未编译 xz/zstd 支持("short read"), 需要先把
+	# debootstrap ar 路径的 data.tar.* 压缩流解码为纯 tar。
+	for ((i = 0; i < ${#new[@]}; i++)); do
+		case "${new[$i]}" in
+			data.tar.xz|data.tar.zst|data.tar.gz|data.tar.bz2)
+				dec=/tmp/data.tar.dec
+				rm -f "$dec"
+				case "${new[$i]}" in
+					*.zst) zstd -q -d -f "${new[$i]}" -o "$dec" 2>/dev/null ;;
+					*.xz)  xz -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+					*.gz)  gzip -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+					*.bz2) bzip2 -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+				esac
 				if [[ ! -s $dec ]]; then
 					echo "tar wrapper: decode of ${new[$i]} failed" >&2
 					exit 1
 				fi
 				new[$i]=$dec
 				;;
-			esac
-		done
-		exec busybox tar "${new[@]}"
-	fi
+		esac
+	done
+	exec busybox tar "${new[@]}"
+fi
 
-	exec /usr/bin/tar.gnu "${args[@]}"
+exec /usr/bin/tar.gnu "${args[@]}"
 WRAPPER_EOF
 	chmod 0755 /usr/bin/tar
 fi
