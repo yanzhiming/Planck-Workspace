@@ -45,14 +45,26 @@ if command -v busybox >/dev/null; then
 	done
 
 	if [[ $is_extract -eq 1 ]]; then
+		# Debian busybox 未编译 xz/zstd 支持("short read"), 需要先把
+		# debootstrap ar 路径的 data.tar.* 压缩流解码为纯 tar。
 		for ((i = 0; i < ${#new[@]}; i++)); do
-			if [[ ${new[$i]} == data.tar.zst && -f data.tar.zst ]]; then
-				if ! zstd -q -d -f data.tar.zst -o /tmp/data.tar.zst.dec; then
-					echo "tar wrapper: zstd decode of data.tar.zst failed" >&2
+			case "${new[$i]}" in
+				data.tar.xz|data.tar.zst|data.tar.gz|data.tar.bz2)
+					dec=/tmp/data.tar.dec
+					rm -f "$dec"
+					case "${new[$i]}" in
+						*.zst) zstd -q -d -f "${new[$i]}" -o "$dec" 2>/dev/null ;;
+						*.xz)  xz -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+						*.gz)  gzip -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+						*.bz2) bzip2 -q -d -c "${new[$i]}" > "$dec" 2>/dev/null ;;
+					esac
+				if [[ ! -s $dec ]]; then
+					echo "tar wrapper: decode of ${new[$i]} failed" >&2
 					exit 1
 				fi
-				new[$i]=/tmp/data.tar.zst.dec
-			fi
+				new[$i]=$dec
+				;;
+			esac
 		done
 		exec busybox tar "${new[@]}"
 	fi
