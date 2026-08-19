@@ -25,7 +25,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         gcc binutils busybox \
         libzstd-dev libudev-dev \
         debootstrap qemu-user-static curl unzip patch python3 \
-        parted util-linux dosfstools e2fsprogs mtools \
+        parted util-linux fdisk dosfstools e2fsprogs mtools \
         rsync cpio perl ca-certificates file \
     && rm -rf /var/lib/apt/lists/* \
     # CNB 沙箱(宿主内核 5.4): GNU tar 解包子目录文件 ENOSYS;
