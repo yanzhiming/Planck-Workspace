@@ -77,42 +77,30 @@ fi
 if [[ $rootfs_tool == debootstrap ]]; then
 	if ! DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
 		"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
-		echo "error: debootstrap stage 2 failed; log dump:" >&2
-		tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
-		echo "--- dpkg binary locations ---" >&2
-		ls -la "$ROOTFS_DIR/usr/bin/dpkg"* "$ROOTFS_DIR/usr/sbin/dpkg"* "$ROOTFS_DIR/bin/dpkg"* 2>&1 | head -8
-		find "$ROOTFS_DIR" -maxdepth 4 -name "dpkg*" 2>/dev/null | head -10
-		echo "--- usrmerge structure ---" >&2
-		ls -ld "$ROOTFS_DIR/bin" "$ROOTFS_DIR/lib" "$ROOTFS_DIR/sbin" "$ROOTFS_DIR/usr/bin" "$ROOTFS_DIR/usr/lib" 2>&1
-		readlink "$ROOTFS_DIR/bin" "$ROOTFS_DIR/lib" "$ROOTFS_DIR/sbin" 2>/dev/null || true
-		echo "--- dpkg file details ---" >&2
-		ls -la "$ROOTFS_DIR/usr/bin/dpkg" 2>&1
-		stat -c "%i %n" "$ROOTFS_DIR/usr/bin/dpkg" "$ROOTFS_DIR/bin/dpkg" 2>&1
-		echo "--- ld-linux ---" >&2
-		ls -la "$ROOTFS_DIR/lib/ld-linux-aarch64.so.1" "$ROOTFS_DIR/usr/lib/ld-linux-aarch64.so.1" 2>&1
-		echo "--- dpkg interpreter ---" >&2
-		readelf -l "$ROOTFS_DIR/usr/bin/dpkg" 2>/dev/null | grep -i interpreter || true
-		echo "--- chroot exec test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/dpkg --version 2>&1 | head -2 || echo "dpkg exec FAILED rc=$?"
-		echo "--- python posix_spawn test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"])' 2>&1 | tail -5
-		echo "--- python Popen test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; r=subprocess.run(["/usr/bin/dpkg","--version"],capture_output=True); print("Popen rc", r.returncode, r.stdout[:40])' 2>&1 | tail -3
-		echo "--- python fork+exec test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; p=os.fork(); (os.execv("/usr/bin/dpkg",["dpkg","--version"])) if p==0 else os.waitpid(p,0)' 2>&1 | tail -3
-		echo "--- python posix_spawnp test ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawnp("dpkg", ["dpkg", "--version"])' 2>&1 | tail -3
-		echo "--- python subprocess posix_spawn flag ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; print("_USE_POSIX_SPAWN=", subprocess._USE_POSIX_SPAWN)' 2>&1 | tail -2
-		echo "--- glibc clone3 probe ---" >&2
-		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; print(os.sysconf("SC_CLK_TCK"))' 2>&1 | tail -1
-		echo "--- suite-script 1755-1780 ---" >&2
-		sed -n '1755,1780p' "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
-		echo "--- suite-script line count ---" >&2
-		wc -l "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
-		echo "--- debootstrap dir ---" >&2
-		ls -la "$ROOTFS_DIR/debootstrap/" 2>/dev/null | head -12
-		exit 1
+		echo "error: debootstrap stage 2 failed (attempt 1); applying python posix_spawn workaround" >&2
+		# py3compile 的 subprocess.Popen 在 Python 3.12+ 默认走 os.posix_spawn,
+		# 失败不再回退 fork+exec; CNB 沙箱下该路径失败(FileNotFoundError)。
+		# 在 debpython 的 files.py 顶部强制 subprocess 走 fork 路径后重试。
+		if [[ -f $ROOTFS_DIR/usr/share/python3/debpython/files.py ]]; then
+			sed -i '1i import subprocess; subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround' "$ROOTFS_DIR/usr/share/python3/debpython/files.py"
+			echo "patched files.py to disable posix_spawn" >&2
+		fi
+		if DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+			"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
+			echo "stage 2 retry succeeded" >&2
+		else
+			echo "error: debootstrap stage 2 failed (retry); log dump:" >&2
+			tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
+			echo "--- files.py head ---" >&2
+			head -3 "$ROOTFS_DIR/usr/share/python3/debpython/files.py" 2>/dev/null || true
+			echo "--- python posix_spawn 3-arg test ---" >&2
+			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"], os.environ)' 2>&1 | tail -4
+			echo "--- python Popen test ---" >&2
+			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; r=subprocess.run(["/usr/bin/dpkg","--version"],capture_output=True); print("Popen rc", r.returncode, r.stdout[:40])' 2>&1 | tail -3
+			echo "--- python fork+exec test ---" >&2
+			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; p=os.fork(); (os.execv("/usr/bin/dpkg",["dpkg","--version"])) if p==0 else os.waitpid(p,0)' 2>&1 | tail -3
+			exit 1
+		fi
 	fi
 fi
 
