@@ -1,35 +1,35 @@
 # Planck-Workspace 构建环境镜像
 #
-# 包含 arm64 交叉编译工具链（内核）与 rootfs/镜像构建工具（debootstrap、QEMU、
-# parted 等），与 README「编译环境」章节的 Fedora 依赖清单保持一致。
+# Debian trixie 基础: 与目标 rootfs 发行版同源, debootstrap/dpkg 行为一致,
+# 避免 Fedora 移植版 debootstrap 在 --second-stage 下的兼容问题
+# (python3-minimal postinst 找不到 /usr/bin/dpkg)。
+#
+# 包含 arm64 交叉编译工具链(内核, 本地 x86 构建用)与 rootfs/镜像构建工具
+# (debootstrap、QEMU、parted 等)。
 #
 # 本地构建:
 #   docker build -t planck-build-env -f containers/build-env/Dockerfile .
-# CI 中由 .cnb.yml 的 docker.build 动态构建（带缓存），发布时以版本 tag 推送
-# 到 CNB Docker 制品库。
+# CI 中由 .cnb.yml 的 docker.build 动态构建(带缓存)。
+#
+# 注意: CNB docker.build 构建上下文为空, 本 Dockerfile 不能使用 COPY/ADD
+# 引用仓库文件; 运行期适配由 scripts/ci/setup-sandbox.sh 完成
+# (busybox tar wrapper + 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 路径)。
 
-ARG FEDORA_VERSION=44
-FROM fedora:${FEDORA_VERSION}
+ARG DEBIAN_VERSION=trixie
+FROM debian:${DEBIAN_VERSION}
 
-# CNB 沙箱(宿主内核 5.4)下 GNU tar 用 openat2 解包子目录文件会 ENOSYS,
-# 解压类操作必须走 busybox tar(由 scripts/ci/setup-sandbox.sh 在 CI 中
-# 动态生成 wrapper 并前置 PATH, 见 build-full.sh)。
-# 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径(busybox tar 可解 xz)。
-RUN dnf -y install \
-        make bash coreutils git tar zstd bc \
-        flex bison kmod \
-        elfutils-libelf-devel openssl-devel \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        make bash coreutils git tar zstd xz-utils bc \
+        flex bison kmod libelf-dev libssl-dev \
         gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
         gcc binutils busybox \
-        gcc binutils \
-        systemd-devel libzstd-devel \
+        libzstd-dev libudev-dev \
         debootstrap qemu-user-static curl unzip patch python3 \
         parted util-linux dosfstools e2fsprogs \
-        rsync cpio perl \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf \
-    # CNB 沙箱(宿主内核 5.4): GNU tar 解包子目录文件 ENOSYS; \
-    # 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 路径(busybox tar 可解 xz) \
+        rsync cpio perl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    # CNB 沙箱(宿主内核 5.4): GNU tar 解包子目录文件 ENOSYS;
+    # 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径(busybox tar 可解 xz)。
     && mv /usr/bin/dpkg-deb /usr/bin/dpkg-deb.disabled
 
 WORKDIR /workspace
