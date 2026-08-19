@@ -57,6 +57,13 @@ $:
           dockerfile: containers/build-env/Dockerfile
           by: containers/build-env/Dockerfile
           versionBy: containers/build-env/Dockerfile
+        # 跨运行持久缓存(copy-on-write): 内核源码与构建产物。
+        # 内核先编译且最耗时(约 14 分钟), 缓存后重跑直接跳过;
+        # fetch-kernel-src.sh 检测到 src 已存在则跳过 clone,
+        # make 依据 mtime 判定无需重编。
+        volumes:
+          - /workspace/planck-kernel/src:copy-on-write
+          - /workspace/planck-kernel/build:copy-on-write
       git:
         submodules: false
       env:

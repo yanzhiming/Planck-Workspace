@@ -29,20 +29,27 @@ tag="v$version"
 echo "==> kernel source: linux-$version (tag $tag)"
 
 echo "==> fetching via git"
-rm -rf "$src"
-mkdir -p "$kernel"
-for url in 	"$git_mirror/linux-stable.git" 	"https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"; do
-	echo "==> clone: $url"
-	if git clone --depth 1 --branch "$tag" "$url" "$src" 2>/dev/null; then
-		echo "    clone ok"
-		break
-	fi
-	echo "    failed, trying next source"
-done
-[[ -d $src/.git ]] || {
-	echo "error: failed to clone kernel source" >&2
-	exit 1
-}
+if [[ -d $src/.git ]]; then
+	# 内核源码已缓存(CNB volumes copy-on-write): 直接复用,
+	# 保留 mtime 使 make 判定无需重编。补丁仍重新应用一次
+	# (patch --forward 对已应用补丁自动跳过, 新补丁生效)。
+	echo "    kernel source cached, skipping clone"
+else
+	rm -rf "$src"
+	mkdir -p "$kernel"
+	for url in 	"$git_mirror/linux-stable.git" 	"https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"; do
+		echo "==> clone: $url"
+		if git clone --depth 1 --branch "$tag" "$url" "$src" 2>/dev/null; then
+			echo "    clone ok"
+			break
+		fi
+		echo "    failed, trying next source"
+	done
+	[[ -d $src/.git ]] || {
+		echo "error: failed to clone kernel source" >&2
+		exit 1
+	}
+fi
 
 echo "==> applying patches"
 applied=0
