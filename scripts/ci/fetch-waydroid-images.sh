@@ -7,6 +7,7 @@
 set -euo pipefail
 
 out_dir="${1:-$(pwd)/build/waydroid-images}"
+out_dir=$(realpath -m "$out_dir")
 mkdir -p "$out_dir"
 cd "$out_dir"
 
