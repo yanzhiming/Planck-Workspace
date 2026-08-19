@@ -77,13 +77,15 @@ if [[ $rootfs_tool == debootstrap ]]; then
 		readlink "$ROOTFS_DIR/bin" "$ROOTFS_DIR/lib" "$ROOTFS_DIR/sbin" 2>/dev/null || true
 		echo "--- dpkg file details ---" >&2
 		ls -la "$ROOTFS_DIR/usr/bin/dpkg" 2>&1
-		file "$ROOTFS_DIR/usr/bin/dpkg" 2>&1 | head -1
 		stat -c "%i %n" "$ROOTFS_DIR/usr/bin/dpkg" "$ROOTFS_DIR/bin/dpkg" 2>&1
 		echo "--- ld-linux ---" >&2
 		ls -la "$ROOTFS_DIR/lib/ld-linux-aarch64.so.1" "$ROOTFS_DIR/usr/lib/ld-linux-aarch64.so.1" 2>&1
-		echo "--- dpkg runs? ---" >&2
-		chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" /usr/bin/dpkg --version 2>&1 | head -2 || true
-		chroot "$ROOTFS_DIR" "${CHROOT_QEMU[@]}" /bin/sh -c 'ls -la /usr/bin/dpkg; /usr/bin/dpkg --version' 2>&1 | head -4 || true
+		echo "--- dpkg interpreter ---" >&2
+		readelf -l "$ROOTFS_DIR/usr/bin/dpkg" 2>/dev/null | grep -i interpreter || true
+		echo "--- chroot exec test ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/dpkg --version 2>&1 | head -2 || echo "dpkg exec FAILED rc=$?"
+		echo "--- python posix_spawn test ---" >&2
+		chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"])' 2>&1 | head -4 || echo "posix_spawn FAILED"
 		echo "--- suite-script 1755-1780 ---" >&2
 		sed -n '1755,1780p' "$ROOTFS_DIR/debootstrap/suite-script" 2>/dev/null || true
 		echo "--- suite-script line count ---" >&2

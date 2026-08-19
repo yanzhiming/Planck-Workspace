@@ -26,7 +26,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         libzstd-dev libudev-dev \
         debootstrap qemu-user-static curl unzip patch python3 \
         parted util-linux dosfstools e2fsprogs \
-        rsync cpio perl ca-certificates \
+        rsync cpio perl ca-certificates file \
     && rm -rf /var/lib/apt/lists/* \
     # CNB 沙箱(宿主内核 5.4): GNU tar 解包子目录文件 ENOSYS;
     # 隐藏 dpkg-deb 让 debootstrap 走 ar+tar 提取路径(busybox tar 可解 xz)。
