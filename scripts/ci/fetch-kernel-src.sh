@@ -99,4 +99,4 @@ fi
 	echo "error: Planck DTS missing after patches: $dts" >&2
 	exit 1
 }
-echo "==> kernel source ready: $src (linux-$version + $applied patch file(s))"
+echo "==> kernel source ready: $src (linux-$version + ${applied:-$(ls "$patches"/*.patch 2>/dev/null | wc -l)} patch file(s))"
