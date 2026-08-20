@@ -24,25 +24,92 @@ cd "$workspace"
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31merror: %s\033[0m\n' "$*" >&2; exit 1; }
 
+# ---- 发行版检测与依赖安装 ----
+# 脚本本体仅使用通用命令, 无发行版限制; 依赖安装按发行版包管理器进行。
+detect_distro() {
+	if [[ -f /etc/fedora-release ]]; then echo fedora
+	elif grep -qi '^ID=debian' /etc/os-release 2>/dev/null; then echo debian
+	elif grep -qi '^ID=ubuntu' /etc/os-release 2>/dev/null; then echo ubuntu
+	else echo unknown; fi
+}
+
+# Fedora/RHEL 无 debian-archive-keyring 包; 从 Debian 镜像手动安装(README 同款命令)
+install_debian_keyring() {
+	[[ -f /usr/share/debootstrap/keyrings/debian-archive-keyring.gpg ]] && return 0
+	step "安装 debian-archive-keyring(debootstrap 校验 Release 签名必需)"
+	local deb work
+	deb=$(mktemp); work=$(mktemp -d)
+	curl -fsSL -o "$deb" https://mirrors.tuna.tsinghua.edu.cn/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+	( cd "$work" && ar x "$deb" && tar -xf data.tar.xz && \
+		install -m 0644 usr/share/keyrings/debian-archive-keyring.gpg /usr/share/keyrings/ && \
+		install -m 0644 usr/share/keyrings/debian-archive-keyring.gpg /usr/share/debootstrap/keyrings/ )
+	rm -rf "$deb" "$work"
+}
+
+install_deps() {
+	step "安装构建依赖(按发行版)"
+	case $(detect_distro) in
+	fedora)
+		dnf -y install make bash coreutils git tar zstd bc flex bison kmod \
+			elfutils-libelf-devel openssl-devel \
+			gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+			systemd-devel libzstd-devel \
+			debootstrap qemu-user-static curl unzip \
+			parted util-linux dosfstools e2fsprogs mtools \
+			rsync cpio perl
+		install_debian_keyring
+		;;
+	debian|ubuntu)
+		export DEBIAN_FRONTEND=noninteractive
+		apt-get update -qq
+		apt-get install -y -qq make bash coreutils git tar zstd xz-utils bc \
+			flex bison kmod libelf-dev libssl-dev \
+			gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+			libudev-dev libzstd-dev \
+			debootstrap qemu-user-static curl unzip \
+			parted fdisk dosfstools e2fsprogs mtools \
+			rsync cpio perl debian-archive-keyring
+		# binfmt 注册(qemu-user-static 安装后需启用)
+		update-binfmts --enable qemu-aarch64 2>/dev/null || true
+		;;
+	*)
+		die "不支持自动安装的发行版; 请按 README『编译环境』手动安装依赖"
+		;;
+	esac
+	step "依赖安装完成"
+}
+
 # ---- 参数解析 ----
-DO_KERNEL=1; DO_ROOTFS=1; DO_IMAGE=1; DO_PACKAGE=0; DO_WAYDROID=0
+DO_KERNEL=1; DO_ROOTFS=1; DO_IMAGE=1; DO_PACKAGE=0; DO_WAYDROID=0; DO_INSTALL_DEPS=0
 for a in "$@"; do
 	case $a in
 		--kernel-only) DO_ROOTFS=0; DO_IMAGE=0 ;;
 		--no-kernel) DO_KERNEL=0 ;;
 		--waydroid) DO_WAYDROID=1 ;;
 		--package) DO_PACKAGE=1 ;;
+		--install-deps) DO_INSTALL_DEPS=1 ;;
 		--help|-h)
-			grep '^#' "$0" | sed 's/^# \?//' | head -20; exit 0 ;;
+			grep '^#' "$0" | sed 's/^# \?//' | head -24; exit 0 ;;
 		*) die "未知参数: $a (--help 查看用法)" ;;
 	esac
 done
 
 # ---- 环境检查 ----
 [[ $EUID -eq 0 ]] || die "需要 root 运行(sudo); debootstrap/QEMU 二阶段/镜像制作要求 root"
+if [[ $DO_INSTALL_DEPS == 1 ]]; then
+	install_deps
+fi
+missing=()
 for c in make git debootstrap qemu-aarch64-static parted sfdisk mkfs.ext4 mkfs.vfat mformat mcopy blkid tar zstd; do
-	command -v "$c" >/dev/null || die "缺少工具: $c (见 README 编译环境章节)"
+	command -v "$c" >/dev/null || missing+=("$c")
 done
+if [[ ${#missing[@]} -gt 0 ]]; then
+	die "缺少工具: ${missing[*]}。请先运行: sudo $0 --install-deps(或按 README 手动安装)"
+fi
+# qemu binfmt 注册检查(arm64 二阶段必需)
+if [[ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+	die "qemu-aarch64 binfmt 未注册; 请运行: sudo $0 --install-deps(或按 README 说明注册)"
+fi
 
 # project.env 初始化
 for p in planck-kernel planck-debian; do

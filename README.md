@@ -245,9 +245,17 @@ sudo ./scripts/local-build.sh --package       # 构建后生成 rootfs 归档
 IMAGE_SIZE=16G sudo ./scripts/local-build.sh  # 自定义镜像大小
 ```
 
-脚本自动完成:环境与工具检查、`project.env` 初始化、Debian arm64 sysroot 创建
-(首次)、内核交叉编译、rootfs(QEMU 二阶段)、镜像制作(无挂载方案)。
-与 CNB 云构建(`scripts/ci/`)完全独立。
+首次使用可先自动安装构建依赖(按发行版自动识别,支持 Fedora/dnf 与
+Debian/Ubuntu/apt;Fedora 会顺带安装 debian-archive-keyring):
+
+```bash
+sudo ./scripts/local-build.sh --install-deps
+```
+
+脚本本体仅使用通用命令,无发行版限制;脚本自动完成:环境与工具检查、
+`project.env` 初始化、Debian arm64 sysroot 创建(首次)、内核交叉编译、
+rootfs(QEMU 二阶段)、镜像制作(无挂载方案)。与 CNB 云构建(`scripts/ci/`)
+完全独立。
 
 ### 分步构建
 
