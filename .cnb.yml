@@ -51,7 +51,8 @@ $:
     - name: 发布完整镜像
       runner:
         tags: cnb:arch:arm64:v8
-        cpus: 16
+        # 8 核: 核时费用约为 16 核的 2/3(下载 30 分钟为网络瓶颈, 降核收益明确)
+        cpus: 8
       docker:
         build:
           dockerfile: containers/build-env/Dockerfile

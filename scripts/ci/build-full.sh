@@ -10,8 +10,8 @@ workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$workspace"
 
 export DEBIAN_FRONTEND=noninteractive
-# arm64 节点上限 16 核(CNB build-node 文档), 内核编译与压缩并行度明确指定
-export JOBS=16
+# 与 .cnb.yml runner.cpus 匹配(8 核): 内核编译与压缩并行度
+export JOBS=8
 export ZSTD_CLEVEL=19
 
 echo "==> [0/6] 沙箱适配(busybox tar wrapper)"
