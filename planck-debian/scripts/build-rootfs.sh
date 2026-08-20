@@ -50,16 +50,6 @@ case $rootfs_tool in
 	debootstrap)
 		command -v debootstrap >/dev/null || die "debootstrap is not installed"
 		[[ $EUID -eq 0 ]] || die "debootstrap fallback requires root; run make rootfs with sudo"
-		# CNB 沙箱节点差异: 部分节点 seccomp 禁 mknod(EPERM), 导致
-		# check_sane_mount 设备检查失败(误报 noexec)与 setup_devices 失败。
-		# 1) container=mmdebstrap-unshare -> check_sane_mount 跳过设备检查;
-		# 2) mknod_if_needed 失败容忍 -> setup_devices_simple 视为成功。
-		export container=mmdebstrap-unshare
-		deb_functions=/usr/share/debootstrap/functions
-		if [[ -f $deb_functions ]] && ! grep -q planck-mknod-tolerate "$deb_functions"; then
-			cp "$deb_functions" "$deb_functions.planck-bak" 2>/dev/null || true
-			sed -i 's@mknod -m "$mode" "$device" "$type" "$major" "$minor"@mknod -m "$mode" "$device" "$type" "$major" "$minor" 2>/dev/null || return 0  # planck-mknod-tolerate@' "$deb_functions"
-		fi
 		if ! debootstrap --arch=arm64 --foreign --components="$components" \
 			--include="$include" "$DEBIAN_SUITE" "$ROOTFS_DIR" "$DEBIAN_MIRROR"; then
 			echo "error: debootstrap stage 1 failed; log dump:" >&2
@@ -77,56 +67,20 @@ fi
 if [[ $rootfs_tool == debootstrap ]]; then
 	if ! DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
 		"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
-		echo "error: debootstrap stage 2 failed (attempt 1); applying python posix_spawn workaround" >&2
-		# py3compile 的 subprocess.Popen 在 Python 3.12+ 默认走 os.posix_spawn,
-		# 失败不再回退 fork+exec; CNB 沙箱下该路径失败(FileNotFoundError)。
-		# 在 debpython 的 files.py 顶部强制 subprocess 走 fork 路径后重试。
-		if [[ -f $ROOTFS_DIR/usr/share/python3/debpython/files.py ]]; then
-			sed -i '1i import subprocess; subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround' "$ROOTFS_DIR/usr/share/python3/debpython/files.py"
-			echo "patched files.py to disable posix_spawn" >&2
-		fi
-		# 全局修复: sitecustomize 对所有 python 脚本生效(apt postinst 等),
-		# 避免 waydroid/lxc 等安装脚本再次踩 posix_spawn。
-		for pyver in "$ROOTFS_DIR"/usr/lib/python3.*; do
-			if [[ -d $pyver && ! -f $pyver/sitecustomize.py ]]; then
-				cat > "$pyver/sitecustomize.py" <<'SITE_EOF'
-import subprocess
-subprocess._USE_POSIX_SPAWN = False  # planck-posix-spawn-workaround
-SITE_EOF
-				echo "added sitecustomize.py to $(basename "$pyver")" >&2
+		if [[ ${CNB_ROOTFS_ADAPT:-0} == 1 && -x /usr/local/bin/cnb-stage2-adapt.sh ]]; then
+			echo "stage 2 failed; applying CNB sandbox adapt and retrying" >&2
+			/usr/local/bin/cnb-stage2-adapt.sh "$ROOTFS_DIR"
+			if DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
+				"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
+				echo "stage 2 retry succeeded" >&2
+			else
+				echo "error: debootstrap stage 2 failed (retry)" >&2
+				tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
+				exit 1
 			fi
-		done
-		# 重跑 second-stage 时 x_feign_install 会再次向 status 追加包条目,
-		# 导致 dpkg 报 multiple instances。patch chroot 内 debian-common 使其幂等。
-		dc="$ROOTFS_DIR/debootstrap/debian-common"
-		if [[ -f $dc ]] && ! grep -q planck-feign-idempotent "$dc"; then
-			python3 - "$dc" <<'FEIGN_EOF'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-marker = 'x_feign_install () {'
-assert marker in s, 'x_feign_install not found'
-guard = '''\tx_feign_install () {\n\t\tlocal pkg="$1"\n\t\t# planck-feign-idempotent: 重跑时避免 status 重复条目\n\t\tif grep -q "^Package: $pkg$" "$TARGET/var/lib/dpkg/status"; then\n\t\t\treturn 0\n\t\tfi'''
-new = 'x_feign_install () {\n\t\tlocal pkg="$1"\n\t\t# planck-feign-idempotent: 重跑时避免 status 重复条目\n\t\tif grep -q "^Package: $pkg$" "$TARGET/var/lib/dpkg/status"; then\n\t\t\treturn 0\n\t\tfi'
-s = s.replace(marker, new, 1)
-open(p, 'w').write(s)
-print('patched debian-common feign idempotent')
-FEIGN_EOF
-		fi
-		if DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS_DIR" \
-			"${CHROOT_QEMU[@]}" /bin/sh /debootstrap/debootstrap --second-stage; then
-			echo "stage 2 retry succeeded" >&2
 		else
-			echo "error: debootstrap stage 2 failed (retry); log dump:" >&2
+			echo "error: debootstrap stage 2 failed" >&2
 			tail -n 80 "$ROOTFS_DIR/debootstrap/debootstrap.log" 2>/dev/null || true
-			echo "--- files.py head ---" >&2
-			head -3 "$ROOTFS_DIR/usr/share/python3/debpython/files.py" 2>/dev/null || true
-			echo "--- python posix_spawn 3-arg test ---" >&2
-			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; os.posix_spawn("/usr/bin/dpkg", ["dpkg", "--version"], os.environ)' 2>&1 | tail -4
-			echo "--- python Popen test ---" >&2
-			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import subprocess; r=subprocess.run(["/usr/bin/dpkg","--version"],capture_output=True); print("Popen rc", r.returncode, r.stdout[:40])' 2>&1 | tail -3
-			echo "--- python fork+exec test ---" >&2
-			chroot "$ROOTFS_DIR" /usr/bin/python3.13 -c 'import os; p=os.fork(); (os.execv("/usr/bin/dpkg",["dpkg","--version"])) if p==0 else os.waitpid(p,0)' 2>&1 | tail -3
 			exit 1
 		fi
 	fi

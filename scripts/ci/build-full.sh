@@ -29,6 +29,11 @@ make -C planck-kernel build
 make -C planck-kernel package
 
 echo "==> [3/6] 基础 rootfs"
+# CNB 沙箱适配(容器/环境准备): mknod 容忍 patch + 生成第二阶段适配脚本
+# 注意: 必须 source 使 container 环境变量传递(子 shell export 不生效)
+export container=mmdebstrap-unshare
+export CNB_ROOTFS_ADAPT=1
+bash scripts/ci/cnb-rootfs-adapt.sh
 make -C planck-debian rootfs
 
 echo "==> [4/6] Waydroid rootfs(副本 + 软件 + 镜像内嵌)"
