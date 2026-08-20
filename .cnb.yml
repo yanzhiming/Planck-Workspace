@@ -64,6 +64,8 @@ $:
         volumes:
           - /workspace/planck-kernel/src:copy-on-write
           - /workspace/planck-kernel/build:copy-on-write
+          # 镜像产物也需共享给后续附件上传任务(任务容器共享 volumes)
+          - /workspace/planck-debian/build:copy-on-write
       git:
         submodules: false
       env:

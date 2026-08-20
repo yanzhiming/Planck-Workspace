@@ -40,24 +40,24 @@ fi
 	echo
 	echo "自动构建于 [CNB 流水线]($build_url)（构建号 $build_id）。"
 	echo
-	echo "- 提交: `$commit_short`（`$commit`）"
+	echo "- 提交: ${commit_short}（${commit}）"
 	echo "- 构建者: $builder"
 	echo
 	echo "## 内核产物"
 	echo
 	if [[ -n $kernel_archive ]]; then
-		echo "- 归档: `$kernel_archive`"
-		echo "- SHA256: `$kernel_sha`"
-		echo "- 完整刷写镜像（`.img`）需要 root 与 loop 设备，请按 [README](https://cnb.cool/$slug) 在本地构建。"
+		echo "- 归档: ${kernel_archive}"
+		echo "- SHA256: ${kernel_sha}"
+		echo "- 完整刷写镜像(.img)需要 root 与 loop 设备，请按 [README](https://cnb.cool/$slug) 在本地构建。"
 	else
 		echo "- 本版本未生成内核产物。"
 	fi
 	echo
 	echo "## 构建环境镜像"
 	echo
-	echo "```bash"
+	echo '```bash'
 	echo "docker pull $image:$version"
-	echo "```"
+	echo '```'
 	echo
 	echo "> 镜像内含 arm64 交叉编译工具链与 rootfs/镜像构建工具，可离线复现本版本构建。"
 } > RELEASE_NOTES.md
