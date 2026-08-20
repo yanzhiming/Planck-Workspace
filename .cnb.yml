@@ -66,10 +66,11 @@ $:
           # 内核缓存: copy-on-write(流水线成功后合并, 失败不污染缓存)
           - /workspace/planck-kernel/src:copy-on-write
           - /workspace/planck-kernel/build:copy-on-write
-          # 镜像产物: read-write 直写共享卷, 附件上传任务才能即时看到
-          # 本次构建写入的文件(copy-on-write 要等流水线成功后才合并,
-          # 上传任务运行在成功前, 看不到新产物)。串行流水线无并发冲突。
-          - /workspace/planck-debian/build:read-write
+          # 最终产物目录: read-write 直写共享卷, 附件上传任务才能即时看到
+          # (copy-on-write 要等流水线成功后才合并, 上传任务在成功前运行)。
+          # 只挂 release/: 中间产物(镜像/rootfs)在非卷工作区, 每次容器全新,
+          # 避免 rw 卷跨运行的属主/残留问题(mkdir Permission denied)。
+          - /workspace/planck-debian/build/release:read-write
       git:
         submodules: false
       env:
