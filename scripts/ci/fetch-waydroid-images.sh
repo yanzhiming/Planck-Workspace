@@ -24,7 +24,18 @@ for kind in system vendor; do
   url=$(python3 -c "import json; print(json.load(open('$work/$kind.json'))['response'][0]['url'])")
   size=$(python3 -c "import json; print(json.load(open('$work/$kind.json'))['response'][0]['size'])")
   echo "==> $kind: downloading $((size/1024/1024)) MiB"
-  curl -fsSL --retry 3 --connect-timeout 60 "$url" -o "$work/$kind.zip"
+  # CNB 对无输出任务有 10 分钟超时; 大镜像下载需心跳输出。
+  curl -fsSL --retry 3 --connect-timeout 60 "$url" -o "$work/$kind.zip" &
+  curl_pid=$!
+  while kill -0 "$curl_pid" 2>/dev/null; do
+    if [[ -f $work/$kind.zip ]]; then
+      echo "    ... $kind: $(du -m "$work/$kind.zip" 2>/dev/null | cut -f1) MiB downloaded"
+    else
+      echo "    ... $kind: downloading"
+    fi
+    sleep 30
+  done
+  wait "$curl_pid"
   unzip -o -q "$work/$kind.zip" -d "$work/$kind"
   img=$(find "$work/$kind" -name '*.img' | head -1)
   [[ -n $img ]] || { echo "error: no .img in $kind archive" >&2; exit 1; }
