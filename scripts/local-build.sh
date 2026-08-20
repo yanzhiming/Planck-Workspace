@@ -96,6 +96,11 @@ for a in "$@"; do
 done
 
 # ---- 清理旧产物 ----
+# 终止上次失败运行残留的 debootstrap 孤儿进程(它们会持续写 rootfs 目录,
+# 导致下次 --clean 时 'rootfs already exists' 与日志错乱)
+pkill -f "debootstrap --arch=arm64" 2>/dev/null || true
+sleep 1
+trap 'pkill -f "debootstrap --arch=arm64" 2>/dev/null || true' EXIT
 if [[ $DO_CLEAN == 1 ]]; then
 	step "清理旧产物(保留 sysroot 与内核产物)"
 	rm -rf planck-debian/build/rootfs planck-debian/build/rootfs-waydroid \
