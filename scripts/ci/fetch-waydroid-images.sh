@@ -44,17 +44,20 @@ for item in json.load(open('$work/cnb.json')).get('items', []):
     size=$(python3 -c "import json; print(json.load(open('$work/$kind.json'))['response'][0]['size'])")
   fi
   [[ -n $url ]] || { echo "error: no $kind url from any source" >&2; exit 1; }
-  echo "==> $kind: downloading $((size/1024/1024)) MiB"
-  # CNB 对无输出任务有 10 分钟超时; 大镜像下载需心跳输出。
+  total_mib=$((size/1024/1024))
+  echo "==> $kind: downloading $total_mib MiB"
+  # CNB 对无输出任务有 10 分钟超时; 大镜像下载需心跳输出(每 15 秒显示进度百分比)。
   curl -fsSL --retry 3 --connect-timeout 60 "$url" -o "$work/$kind.zip" &
   curl_pid=$!
   while kill -0 "$curl_pid" 2>/dev/null; do
     if [[ -f $work/$kind.zip ]]; then
-      echo "    ... $kind: $(du -m "$work/$kind.zip" 2>/dev/null | cut -f1) MiB downloaded"
+      cur=$(du -m "$work/$kind.zip" 2>/dev/null | cut -f1)
+      pct=$((cur * 100 / total_mib))
+      echo "    ... $kind: $cur/$total_mib MiB ($pct%)"
     else
-      echo "    ... $kind: downloading"
+      echo "    ... $kind: downloading (0%)"
     fi
-    sleep 30
+    sleep 15
   done
   wait "$curl_pid"
   unzip -o -q "$work/$kind.zip" -d "$work/$kind"
