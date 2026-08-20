@@ -80,7 +80,7 @@ install_deps() {
 }
 
 # ---- 参数解析 ----
-DO_KERNEL=1; DO_ROOTFS=1; DO_IMAGE=1; DO_PACKAGE=0; DO_WAYDROID=0; DO_INSTALL_DEPS=0
+DO_KERNEL=1; DO_ROOTFS=1; DO_IMAGE=1; DO_PACKAGE=0; DO_WAYDROID=0; DO_INSTALL_DEPS=0; DO_CLEAN=0
 for a in "$@"; do
 	case $a in
 		--kernel-only) DO_ROOTFS=0; DO_IMAGE=0 ;;
@@ -88,11 +88,21 @@ for a in "$@"; do
 		--waydroid) DO_WAYDROID=1 ;;
 		--package) DO_PACKAGE=1 ;;
 		--install-deps) DO_INSTALL_DEPS=1 ;;
+		--clean) DO_CLEAN=1 ;;
 		--help|-h)
 			grep '^#' "$0" | sed 's/^# \?//' | head -24; exit 0 ;;
 		*) die "未知参数: $a (--help 查看用法)" ;;
 	esac
 done
+
+# ---- 清理旧产物 ----
+if [[ $DO_CLEAN == 1 ]]; then
+	step "清理旧产物(保留 sysroot 与内核产物)"
+	rm -rf planck-debian/build/rootfs planck-debian/build/rootfs-waydroid \
+		planck-debian/build/userspace planck-debian/build/release
+	rm -f planck-debian/build/*.img planck-debian/build/*.sha256 \
+		planck-debian/build/*.tar.zst*
+fi
 
 # ---- 环境检查 ----
 [[ $EUID -eq 0 ]] || die "需要 root 运行(sudo); debootstrap/QEMU 二阶段/镜像制作要求 root"
