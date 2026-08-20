@@ -89,13 +89,6 @@ $:
               options:
                 latest: true
                 descriptionFromFile: RELEASE_NOTES.md
-            - name: 上传构建产物到 Release
-              image: cnbcool/attachments:latest
-              settings:
-                attachments:
-                  - "./planck-kernel/build/planck-kernel-*.tar.zst"
-                  - "./planck-kernel/build/planck-kernel-*.sha256"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.tar.zst"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64.img.tar.zst.sha256"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.tar.zst"
-                  - "./planck-debian/build/release/planck-debian-trixie-arm64-waydroid.img.tar.zst.sha256"
+            # 附件由构建任务内 scripts/ci/upload-attachments.sh 直接上传
+            # (attachments 插件任务在流水线成功前运行, 看不到本次构建的
+            #  卷写入; 构建任务内文件全部可见)

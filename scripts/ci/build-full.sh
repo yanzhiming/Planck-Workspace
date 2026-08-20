@@ -77,3 +77,6 @@ cp -a planck-debian/build/planck-debian-trixie-arm64.img.sha256 build/release/ 2
 cp -a planck-debian/build/planck-debian-trixie-arm64-waydroid.img.sha256 build/release/ 2>/dev/null || true
 ls -la build/release/
 echo "==> build complete"
+
+echo "==> [7/7] 上传附件到 Release"
+bash scripts/ci/upload-attachments.sh
