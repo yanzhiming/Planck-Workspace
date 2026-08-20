@@ -28,12 +28,23 @@ dts="arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts"
 tag="v$version"
 echo "==> kernel source: linux-$version (tag $tag)"
 
+# 补丁集哈希(状态标记用): 仅对 patches/*.patch 做哈希, 毫秒级。
+patch_state() {
+	(cd "$kernel" && sha256sum patches/*.patch 2>/dev/null | sha256sum | awk '{print $1}')
+}
+
 echo "==> fetching via git"
 if [[ -d $src/.git ]]; then
 	# 内核源码已缓存(CNB volumes copy-on-write): 直接复用,
-	# 保留 mtime 使 make 判定无需重编。补丁仍重新应用一次
-	# (patch --forward 对已应用补丁自动跳过, 新补丁生效)。
+	# 保留 mtime 使 make 判定无需重编。
 	echo "    kernel source cached, skipping clone"
+	# 补丁状态不匹配时(补丁文件有改动): 重建干净树后重打。
+	if [[ ! -f $src/.planck-patch-state || $(cat "$src/.planck-patch-state" 2>/dev/null) != $(patch_state) ]]; then
+		echo "    patch state mismatch; refreshing source tree"
+		git -C "$src" checkout -qf "$tag" 2>/dev/null || git -C "$src" checkout -qf FETCH_HEAD
+		git -C "$src" clean -fdxq || true
+		rm -f "$src/.planck-patch-state"
+	fi
 else
 	# $src 可能是 CNB volume 挂载点(首次为空, 不可删除, rm 会 EBUSY):
 	# 清空其内容而不是删除目录本身, 然后直接 clone 进该目录。
@@ -57,22 +68,28 @@ else
 fi
 
 echo "==> applying patches"
-applied=0
-for p in "$patches"/*.patch; do
-	[[ -f $p ]] || continue
-	echo "    apply: $(basename "$p")"
-	patch -d "$src" -p1 --forward --batch < "$p"
-	applied=$((applied + 1))
-done
-if find "$src" -name '*.rej' | grep -q .; then
-	echo "error: patch rejects remain (incomplete apply)" >&2
-	find "$src" -name '*.rej' | sed 's/^/    reject: /' >&2
-	exit 1
+if [[ -f $src/.planck-patch-state && $(cat "$src/.planck-patch-state" 2>/dev/null) == $(patch_state) ]]; then
+	echo "    patches already applied (state match), skipping"
+else
+	applied=0
+	for p in "$patches"/*.patch; do
+		[[ -f $p ]] || continue
+		echo "    apply: $(basename "$p")"
+		patch -d "$src" -p1 --forward --batch < "$p"
+		applied=$((applied + 1))
+	done
+	if find "$src" -name '*.rej' | grep -q .; then
+		echo "error: patch rejects remain (incomplete apply)" >&2
+		find "$src" -name '*.rej' | sed 's/^/    reject: /' >&2
+		exit 1
+	fi
+	[[ $applied -gt 0 ]] || {
+		echo "error: no patches found in $patches" >&2
+		exit 1
+	}
+	patch_state > "$src/.planck-patch-state"
+	echo "    patch state recorded"
 fi
-[[ $applied -gt 0 ]] || {
-	echo "error: no patches found in $patches" >&2
-	exit 1
-}
 
 [[ -f $src/Makefile ]] || {
 	echo "error: kernel Makefile missing in $src" >&2
