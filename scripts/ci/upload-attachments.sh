@@ -46,8 +46,15 @@ upload() {
 	echo "uploaded: $fname"
 }
 
-for f in planck-kernel/build/planck-kernel-*.tar.zst planck-kernel/build/planck-kernel-*.sha256 \
-		planck-debian/build/release/*.img.tar.zst planck-debian/build/release/*.img.tar.zst.sha256; do
+# find 收集附件(glob 在 rw 卷挂载点上可能不展开; find 直接遍历目录更稳)
+mapfile -t files < <(find planck-kernel/build planck-debian/build/release -maxdepth 1 -type f \(
+	-name 'planck-kernel-*.tar.zst' -o -name 'planck-kernel-*.sha256' \
+	-o -name '*.img.tar.zst' -o -name '*.img.tar.zst.sha256' \) 2>/dev/null | sort)
+if [[ ${#files[@]} -eq 0 ]]; then
+	echo "error: no attachment files found" >&2
+	exit 1
+fi
+for f in "${files[@]}"; do
 	upload "$f"
 done
 
