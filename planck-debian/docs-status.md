@@ -2,7 +2,7 @@
 
 Validated on Huawei MateBook E 2019 / Planck with the 6.18.2 Planck kernel. The
 current project build release is
-`6.18.2-planck-ga49cccfa7c9c-dirty`:
+`6.18.2-planck-dirty` (planck/6.18.2-port):
 
 - device tree, EC, battery, UCSI and DP HPD
 - display, touch, GNOME and Wayland

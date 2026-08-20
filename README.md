@@ -8,8 +8,10 @@ Huawei MateBook E 2019 (Planck) 的统一开发工作区。
   保留上游 Linux 历史和 Planck 移植分支。
 - `planck-debian/`：Debian rootfs、固件、用户空间服务、桌面配置和镜像。
 
-QRTR、rmtfs 和 tqftpserv 作为 Git submodule 管理。rmtfs 的 Planck OEM FSG
-改动位于 `planck-debian/userspace-overrides/rmtfs/`，同时在
+QRTR、rmtfs 和 tqftpserv 的源码已**内嵌**(vendored)在
+`planck-debian/userspace/` 下(固定版本:qrtr v1.0-38、rmtfs v1.3、
+tqftpserv v1.2),无需 submodule。rmtfs 的 Planck OEM FSG 改动位于
+`planck-debian/userspace-overrides/rmtfs/`,同时在
 `planck-debian/patches/` 保留可独立应用的补丁。
 
 顶层 Git 仓库不跟踪内核源码树，以避免嵌套仓库冲突。内核源码当前分支为
@@ -105,10 +107,11 @@ sudo debootstrap --arch=arm64 --variant=minbase \
 ### 工作区初始化
 
 ```bash
-git submodule update --init --recursive   # qrtr / rmtfs / tqftpserv
 cp planck-kernel/project.env.example planck-kernel/project.env
 cp planck-debian/project.env.example planck-debian/project.env
 ```
+
+(qrtr/rmtfs/tqftpserv 源码已内嵌于仓库,无需 submodule 初始化)
 
 `planck-kernel/src/` 为独立 Git 仓库（上游 v6.18.2 stable），需将
 `planck-kernel/patches/0001-arm64-qcom-add-Huawei-MateBook-E-2019-Planck-support.patch`

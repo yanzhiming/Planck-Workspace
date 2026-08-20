@@ -19,13 +19,14 @@ Huawei MateBook E 2019（Planck）的 Debian arm64 rootfs 和可刷写镜像项�
 `ROOTFS_PASSWORD`、`ROOTFS_LOCALE` 和 `ROOTFS_TIMEZONE`。
 
 ```bash
-cd /home/siem/文档/Projects/planck-kernel
+cd planck-kernel
 make check
 make build
 
-cd /home/siem/文档/Projects/planck-debian
+cd ../planck-debian
 make check
 make userspace
+make rootfs
 make image
 # 或者同时生成镜像和 rootfs 归档
 make package
@@ -34,10 +35,12 @@ make package
 生成物：
 
 - `build/rootfs/`：已安装 overlay 和内核的 arm64 rootfs
-- `build/planck-debian-trixie-arm64.img`：GPT/UEFI 可刷写镜像；刷入大容量磁盘后，
-  可在目标设备上扩展 root 分区并保留约 10 GiB 未分配空间
+- `build/planck-debian-trixie-arm64.img`：GPT/UEFI 可刷写镜像（大小由
+  `IMAGE_SIZE` 控制，默认 8G）
 - `build/planck-debian-trixie-arm64.img.sha256`：镜像校验文件
 - `build/planck-debian-trixie-arm64.tar.zst`：rootfs 归档（`make package`）
+
+镜像制作采用**无挂载方案**（`mkfs.ext4 -d` + mtools），不依赖 loop 设备。
 
 构建过程通过 QEMU 执行 arm64 rootfs 的第二阶段配置，不写入磁盘设备。
 默认账户为 `planck`，默认密码只适合本地 bring-up，正式使用前必须通过

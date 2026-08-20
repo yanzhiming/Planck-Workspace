@@ -60,7 +60,6 @@ sudo debootstrap --arch=arm64 --variant=minbase \
 ### 构建步骤
 
 ```bash
-git submodule update --init --recursive
 cp planck-kernel/project.env.example planck-kernel/project.env
 cp planck-debian/project.env.example planck-debian/project.env
 make check    # 校验工具链、源码、固件校验和

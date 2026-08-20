@@ -2,6 +2,7 @@
 **/project.env
 **/build/
 *.log
+RELEASE_NOTES.md
 
 # The Linux source tree is an independent upstream-derived Git repository.
 planck-kernel/src/
