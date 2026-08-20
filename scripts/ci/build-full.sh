@@ -57,7 +57,19 @@ for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
   src="planck-debian/build/$img.img"
   dst="build/release/$img.img.tar.zst"
   echo "==> compressing $img (zstd -T0)"
-  tar -I "zstd -T0 -q" -cf "$dst" -C planck-debian/build "$img.img"
+  # 12G 镜像压缩约 10 分钟, 期间 zstd 无输出会被 CNB 10 分钟超时强杀;
+  # 后台运行 + 每 30 秒心跳输出进度。
+  tar -I "zstd -T0 -q" -cf "$dst" -C planck-debian/build "$img.img" &
+  tar_pid=$!
+  while kill -0 "$tar_pid" 2>/dev/null; do
+    if [[ -f $dst ]]; then
+      echo "    ... $img: $(du -m "$dst" 2>/dev/null | cut -f1) MiB compressed"
+    else
+      echo "    ... $img: compressing"
+    fi
+    sleep 30
+  done
+  wait "$tar_pid"
   sha256sum "$dst" > "$dst.sha256"
   ls -la "$dst"
 done
