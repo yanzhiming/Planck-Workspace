@@ -233,6 +233,24 @@ Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay
 
 ## 快速使用
 
+### 一键构建(推荐)
+
+```bash
+sudo ./scripts/local-build.sh                 # 完整构建: 内核 + rootfs + 基础镜像(8G)
+sudo ./scripts/local-build.sh --waydroid      # 额外构建 Waydroid 版镜像(12G)
+#                                            #   WAYDROID_IMAGES_DIR=含 system.img/vendor.img 的目录
+sudo ./scripts/local-build.sh --kernel-only   # 只构建内核
+sudo ./scripts/local-build.sh --no-kernel     # 跳过内核(复用已有产物)
+sudo ./scripts/local-build.sh --package       # 构建后生成 rootfs 归档
+IMAGE_SIZE=16G sudo ./scripts/local-build.sh  # 自定义镜像大小
+```
+
+脚本自动完成:环境与工具检查、`project.env` 初始化、Debian arm64 sysroot 创建
+(首次)、内核交叉编译、rootfs(QEMU 二阶段)、镜像制作(无挂载方案)。
+与 CNB 云构建(`scripts/ci/`)完全独立。
+
+### 分步构建
+
 ```bash
 cp planck-kernel/project.env.example planck-kernel/project.env
 cp planck-debian/project.env.example planck-debian/project.env
