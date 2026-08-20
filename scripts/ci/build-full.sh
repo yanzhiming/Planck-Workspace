@@ -32,7 +32,7 @@ echo "==> [3/6] 基础 rootfs"
 # read-write 卷跨运行保留: 清理上次失败的 rootfs/userspace 残留
 rm -rf planck-debian/build/rootfs planck-debian/build/rootfs-waydroid planck-debian/build/userspace
 # CNB 沙箱适配(容器/环境准备): mknod 容忍 patch + 生成第二阶段适配脚本
-# 注意: 必须 source 使 container 环境变量传递(子 shell export 不生效)
+# container/CNB_ROOTFS_ADAPT 由本脚本 export(父 shell), make 子进程继承
 export container=mmdebstrap-unshare
 export CNB_ROOTFS_ADAPT=1
 bash scripts/ci/cnb-rootfs-adapt.sh
