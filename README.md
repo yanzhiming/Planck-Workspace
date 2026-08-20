@@ -17,8 +17,21 @@ QRTR、rmtfs 和 tqftpserv 作为 Git submodule 管理。rmtfs 的 Planck OEM FS
 
 ## 编译环境
 
+项目维护**两套构建**，脚本边界清晰互不影响：
+
+| 构建 | 环境 | 入口 | 产物 | 文档 |
+| --- | --- | --- | --- | --- |
+| **本地构建** | Fedora 44 x86_64 主机，交叉编译 arm64 | `make -C planck-kernel` / `make -C planck-debian`（`planck-kernel/scripts/`、`planck-debian/scripts/`） | 内核 / rootfs / 镜像 | 本文件 |
+| **CNB 云构建** | CNB 云原生构建（cnb.cool），arm64 原生节点 | `.cnb.yml` tag_push → `scripts/ci/build-full.sh`（CNB 专属脚本全部位于 `scripts/ci/` 与 `containers/`） | 内核 + 双镜像 + Release 附件 | [docs/CNB云构建.md](docs/CNB云构建.md) |
+
+共享脚本（`planck-*/scripts/`）只保留通用构建逻辑；CNB 沙箱适配（宿主内核
+5.4 的 syscall 限制等）全部集中在 `scripts/ci/cnb-rootfs-adapt.sh`，本地构建不调用。
+
+### 本地构建环境
+
 参考验证环境：**Fedora 44 Workstation，x86_64 主机，交叉编译 arm64**。
-rootfs 与镜像构建需要 `sudo`（debootstrap 与 loop 挂载要求 root）。
+rootfs 与镜像构建需要 `sudo`（debootstrap 与 QEMU 二阶段要求 root）。
+镜像制作采用无挂载方案（`mkfs.ext4 -d` + mtools），不依赖 loop 设备。
 
 ### 开发构建工具
 
@@ -35,7 +48,7 @@ rootfs 与镜像构建需要 `sudo`（debootstrap 与 loop 挂载要求 root）�
 | rootfs 引导 | debootstrap（Fedora 仓库无 mmdebstrap） | debootstrap |
 | rootfs 二阶段 | 静态 QEMU（qemu-aarch64-static） | qemu-user-static |
 | rootfs 辅助 | Rime-Ice 下载解压 | curl unzip |
-| 镜像制作 | GPT 分区、loop、文件系统 | parted util-linux dosfstools e2fsprogs |
+| 镜像制作 | GPT 分区、无挂载文件系统（mkfs.ext4 -d）、FAT/ESP（mtools） | parted util-linux dosfstools e2fsprogs mtools |
 | 其他 | rsync、cpio、perl（内核/initramfs 构建） | rsync cpio perl |
 
 Fedora 一键安装：
@@ -46,7 +59,7 @@ sudo dnf install make bash coreutils git tar zstd bc flex bison kmod \
     gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
     systemd-devel libzstd-devel \
     debootstrap qemu-user-static curl unzip \
-    parted util-linux dosfstools e2fsprogs \
+    parted util-linux dosfstools e2fsprogs mtools \
     rsync cpio perl
 ```
 
@@ -111,6 +124,7 @@ v6.18.2 上下文手工调整过，见 `planck-kernel/docs/`）。
 | `make rootfs` | `planck-debian/build/rootfs/` | debootstrap + QEMU 二阶段 + overlay + initramfs |
 | `make image` | `planck-debian/build/planck-debian-trixie-arm64.img(.sha256)` | GPT/UEFI 可刷写镜像（大小由 `IMAGE_SIZE` 控制，默认 8G） |
 | `make package` | `...tar.zst` 及 SHA256 | rootfs 归档 |
+| **CNB 云构建** | 内核 + 基础/ Waydroid 双镜像 + Release 附件 | 推送版本 tag（见 [docs/CNB云构建.md](docs/CNB云构建.md)） |
 
 ## 启动链路与 DTS
 
