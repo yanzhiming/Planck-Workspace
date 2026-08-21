@@ -34,21 +34,18 @@ echo "release: $TAG (id=$release_id)"
 upload() {
 	local file=$1 fname fsize resp up verify
 	[[ -f $file ]] || { echo "skip missing: $file"; return 0; }
-	# CNB rw 卷 readdir/遍历异常但 stat/open 正常: 先复制到容器本地
-	# /tmp(与压缩写入对称的 open+read), 再从本地副本上传, 绕开卷怪癖。
-	mkdir -p /tmp/upload
-	fname=$(basename "$file")
-	cp "$file" "/tmp/upload/$fname"
-	fsize=$(stat -c%s "/tmp/upload/$fname")
+	# 直接 curl -T 卷上的文件: 压缩写入=open+write 已验证成功, 读取 open+read
+	# 对称可用; 之前失败的是 glob/find 的 readdir(遍历), 与这里无关。
+	# 不做 /tmp 中转: tmpfs 容量不确定(2.8G 单文件有风险)且多余。
+	fname=$(basename "$file"); fsize=$(stat -c%s "$file")
 	echo "==> uploading $fname ($((fsize/1024/1024)) MiB)"
 	resp=$(curl -fsS -X POST "$API/$ORG_REPO/-/releases/$release_id/asset-upload-url" \
 		-H "$AUTH" -H "Content-Type: application/json" -H "Accept: application/json" \
 		-d "$(python3 -c 'import json,sys; print(json.dumps({"asset_name":sys.argv[1],"size":int(sys.argv[2]),"overwrite":True}))' "$fname" "$fsize")")
 	up=$(echo "$resp" | python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"])')
 	verify=$(echo "$resp" | python3 -c 'import json,sys; print(json.load(sys.stdin)["verify_url"])')
-	curl -fsS -X PUT --max-time 7200 -T "/tmp/upload/$fname" "$up"
+	curl -fsS -X PUT --max-time 7200 -T "$file" "$up"
 	curl -fsS -X POST -H "$AUTH" -H "Accept: application/json" "$verify"
-	rm -f "/tmp/upload/$fname"
 	echo "uploaded: $fname"
 }
 
