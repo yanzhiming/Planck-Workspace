@@ -10,7 +10,7 @@ Waydroid 版 12G),并自动发布到仓库 Release(内核包 + 双镜像压缩�
 
 | | 本地构建 | CNB 云构建 |
 | --- | --- | --- |
-| 环境 | Fedora 44 x86_64 交叉编译 | CNB arm64 原生节点(16 核) |
+| 环境 | Fedora 44 x86_64 交叉编译 | CNB arm64 原生节点(8 核) |
 | 入口 | `make -C planck-kernel` / `make -C planck-debian` | `.cnb.yml` tag_push → `scripts/ci/build-full.sh` |
 | 内核 | 交叉工具链 + SYSROOT | 原生 gcc,`CROSS_COMPILE=""` |
 | rootfs | debootstrap + QEMU 二阶段 | debootstrap 原生二阶段 + 沙箱适配 |
@@ -56,14 +56,14 @@ $:
         volumes:                  # 节点级缓存(见 §7)
           - /workspace/planck-kernel/src:copy-on-write
           - /workspace/planck-kernel/build:copy-on-write
-          - /workspace/planck-debian/build:copy-on-write   # 同时供附件上传任务共享
+          # 产物不挂 rw 卷: 附件由构建任务内 upload-attachments.sh 直接上传
       git: { submodules: false }
       env:
         KERNEL_VERSION: "6.18.2"
       stages:
         - name: 完整构建(内核+双镜像)   # bash scripts/ci/build-full.sh
         - name: 生成发布说明             # scripts/ci/release-notes.sh
-        - name: 发布 Release             # git:release + cnbcool/attachments 上传附件
+        - name: 发布 Release             # git:release(附件由构建任务内 upload-attachments.sh 上传)
 ```
 
 ## 4. 构建环境镜像(containers/build-env/Dockerfile)
@@ -88,15 +88,16 @@ NaN
 
 | 脚本 | 职责 |
 | --- | --- |
-| `build-full.sh` | 全流程编排(6 步,见 §6);设置 CNB 环境变量并调用沙箱适配 |
+| `build-full.sh` | 全流程编排(7 步,见 §6);设置 CNB 环境变量并调用沙箱适配 |
 | `setup-sandbox.sh` | 生成 busybox tar wrapper(解压类走 busybox,创建类走 GNU tar)并隐藏 dpkg-deb |
 | `sandbox-probe.sh` | 沙箱能力探测(各 syscall errno、tar/busybox/cp/chroot 可用性)——排障用 |
 | `fetch-kernel-src.sh` | 获取内核源码(git clone 清华镜像优先)+ 应用补丁 + 补丁状态跟踪 |
 | `cnb-rootfs-adapt.sh` | **CNB 沙箱适配**:mknod 容忍 patch、container 环境变量、第二阶段失败适配脚本(禁 python posix_spawn + feign 幂等) |
 | `fetch-waydroid-images.sh` | 从 ota.waydro.id 下载 Android system/vendor 镜像解压内嵌 |
 | `release-notes.sh` | 生成 RELEASE_NOTES.md(Release 描述) |
+| `upload-attachments.sh` | 构建任务内用 CNB Release API 上传 6 个附件(内核包+双镜像+SHA256,三段式预签名) |
 
-## 6. 构建流程(build-full.sh 六步)
+## 6. 构建流程(build-full.sh 七步)
 
 ### [0/6] 沙箱适配与探测
 
@@ -159,7 +160,17 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
 ### [6/6] 产物汇总与压缩
 
 `tar -I "zstd -T0 -q"` 压缩双镜像为 `.img.tar.zst`(基础 ~1.7G、Waydroid ~2.8G)
-并生成 SHA256,连同内核包汇总到 `planck-debian/build/release/`。
+并生成 SHA256,连同内核包汇总到 **工作区根 `build/release/`**(不是
+`planck-debian/build/release` —— 后者曾是 rw 卷挂载点,路径错位曾导致
+[7/7] 上传全部 skip)。
+
+### [7/7] 上传附件到 Release
+
+构建任务内(非流水线插件任务)用 CNB Release API 上传 6 个附件:
+内核 `planck-kernel-*.tar.zst` + SHA256、双镜像 `.img.tar.zst` + SHA256。
+文件全部来自 [6/6] 汇总目录 `build/release/`,普通目录 stat/open 正常。
+上传为三段式:POST `asset-upload-url` 拿预签名 URL → PUT 直传文件 →
+POST `verify_url` 完成。
 
 ## 7. 缓存机制
 
@@ -167,7 +178,8 @@ CNB `docker.volumes` 提供**节点级**缓存(`copy-on-write`,流水线成功�
 
 - `/workspace/planck-kernel/src` + `build`:内核源码与产物缓存,命中时内核步骤
   秒过(源码复用保留 mtime → make 判定无需重编)。
-- `/workspace/planck-debian/build`:rootfs/镜像产物缓存,**同时供附件上传任务共享**。
+产物目录 `build/release/`(工作区根)不挂任何卷:构建任务内直接可读,
+无需跨任务共享(上传在构建任务内完成)。
 
 局限:`docker.volumes` 仅在当前构建节点有效,流水线默认在 3 个固定节点间轮换,
 缓存命中率约 1/3(节点扩缩容还会变化)。如需跨节点稳定缓存,可评估 CNB 的
@@ -202,15 +214,19 @@ CNB 构建节点宿主内核为 **5.4.241**,容器无特权,存在以下限制(�
   应已被自动重试覆盖。
 - **镜像失败**:检查 `sfdisk`/`mkfs.ext4 -d`/`mformat` 是否就绪(fdisk、e2fsprogs、
   mtools 包),以及 ROOTFS_DIR 路径(相对路径相对 planck-debian 解析)。
-- **附件缺失**:附件任务只能看到流水线 volumes 共享的目录——把产物目录加入
-  `volumes`(如 `/workspace/planck-debian/build`)。
+- **附件缺失**:先看 [7/7] 日志是 `uploaded:` 还是 `skip missing`/报错。
+  产物在**工作区根 `build/release/`**([6/6] 汇总目录);若读的是
+  `planck-debian/build/release`(旧 rw 卷挂载点)则为空。另外 bash 的
+  `$(<file 2>/dev/null || true)` 恒返回空(快速路径仅限纯 `$(<file)`),
+  读内核版本请用 `cat` 或 glob。
 - **内核缓存未命中**:节点轮换导致(见 §7),非错误。
 
 ## 10. 发布与验证
 
-1. 推送版本 tag:`git tag v0.1.0 && git push origin v0.1.0`。
+1. 推送版本 tag:`git tag v0.1.0 && git push origin v0.1.0`(tag 已存在时
+   `git push -f origin v0.1.0` 更新并重新触发)。
 2. 流水线完成后,Release 页面包含:内核 tar.zst + SHA256、双镜像
-   `.img.tar.zst` + SHA256、发布说明。
+   `.img.tar.zst` + SHA256、发布说明(附件由构建任务内 [7/7] 上传)。
 3. 下载镜像刷写设备验证(本地 `dd` 到 UFS LUN0 或经设备刷写流程)。
 
 ## 11. 维护约定

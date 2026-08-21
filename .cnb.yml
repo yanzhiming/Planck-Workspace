@@ -66,11 +66,10 @@ $:
           # 内核缓存: copy-on-write(流水线成功后合并, 失败不污染缓存)
           - /workspace/planck-kernel/src:copy-on-write
           - /workspace/planck-kernel/build:copy-on-write
-          # 最终产物目录: read-write 直写共享卷, 附件上传任务才能即时看到
-          # (copy-on-write 要等流水线成功后才合并, 上传任务在成功前运行)。
-          # 只挂 release/: 中间产物(镜像/rootfs)在非卷工作区, 每次容器全新,
-          # 避免 rw 卷跨运行的属主/残留问题(mkdir Permission denied)。
-          - /workspace/planck-debian/build/release:read-write
+          # 不再挂产物 rw 卷: 附件由构建任务内 upload-attachments.sh 直接
+          # 上传(产物汇总在工作区根 build/release/, 构建任务内全部可见)。
+          # 历史教训: rw 卷挂载点(planck-debian/build/release)与 [6/6] 实际
+          # 写入目录(build/release)错位曾导致 6 个附件全部 skip。
       git:
         submodules: false
       env:
