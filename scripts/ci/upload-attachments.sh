@@ -46,10 +46,9 @@ upload() {
 	echo "uploaded: $fname"
 }
 
-# find 收集附件(glob 在 rw 卷挂载点上可能不展开; find 直接遍历目录更稳)
-mapfile -t files < <(find planck-kernel/build planck-debian/build/release -maxdepth 1 -type f \(
-	-name 'planck-kernel-*.tar.zst' -o -name 'planck-kernel-*.sha256' \
-	-o -name '*.img.tar.zst' -o -name '*.img.tar.zst.sha256' \) 2>/dev/null | sort)
+# find 收集附件(glob 在 rw 卷挂载点上可能不展开; find 直接遍历目录更稳)。
+# 注意: \( 后换行会结束命令, 表达式必须单行。
+mapfile -t files < <(find planck-kernel/build planck-debian/build/release -maxdepth 1 -type f \( -name 'planck-kernel-*.tar.zst' -o -name 'planck-kernel-*.sha256' -o -name '*.img.tar.zst' -o -name '*.img.tar.zst.sha256' \) 2>/dev/null | sort)
 if [[ ${#files[@]} -eq 0 ]]; then
 	echo "error: no attachment files found" >&2
 	exit 1
