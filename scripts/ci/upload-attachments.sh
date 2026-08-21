@@ -46,15 +46,17 @@ upload() {
 	echo "uploaded: $fname"
 }
 
-# find 收集附件(glob 在 rw 卷挂载点上可能不展开; find 直接遍历目录更稳)。
-# 注意: \( 后换行会结束命令, 表达式必须单行。
-mapfile -t files < <(find planck-kernel/build planck-debian/build/release -maxdepth 1 -type f \( -name 'planck-kernel-*.tar.zst' -o -name 'planck-kernel-*.sha256' -o -name '*.img.tar.zst' -o -name '*.img.tar.zst.sha256' \) 2>/dev/null | sort)
-if [[ ${#files[@]} -eq 0 ]]; then
-	echo "error: no attachment files found" >&2
-	exit 1
-fi
-for f in "${files[@]}"; do
-	upload "$f"
+# 显式文件列表(项目内文件名固定)。不用 glob/find: 两者在 rw 卷
+# 挂载的 build/release 上遍历异常(glob 不展开 / find 空结果),
+# 而 stat 具体路径(与 ls 同路径解析)正常。
+release=$(<planck-kernel/build/artifacts/kernel.release 2>/dev/null || true)
+[[ -n $release ]] || release=planck-dirty
+kernel_archive="planck-kernel/build/planck-kernel-$release.tar.zst"
+upload "$kernel_archive"
+upload "$kernel_archive.sha256"
+for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
+	upload "planck-debian/build/release/$img.img.tar.zst"
+	upload "planck-debian/build/release/$img.img.tar.zst.sha256"
 done
 
 echo "==> attachments ready: https://cnb.cool/$ORG_REPO/-/releases/tag/$TAG"
