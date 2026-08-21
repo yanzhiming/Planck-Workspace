@@ -49,7 +49,7 @@ $:
     - name: 发布完整镜像
       runner:
         tags: cnb:arch:arm64:v8   # arm64 原生节点
-        cpus: 16
+        cpus: 8                   # 降核省核时费(下载/压缩是瓶颈, 非 CPU)
       docker:
         build:                    # 动态构建构建环境镜像(按 Dockerfile 哈希缓存)
           dockerfile: containers/build-env/Dockerfile
@@ -61,9 +61,10 @@ $:
       env:
         KERNEL_VERSION: "6.18.2"
       stages:
-        - name: 完整构建(内核+双镜像)   # bash scripts/ci/build-full.sh
-        - name: 生成发布说明             # scripts/ci/release-notes.sh
-        - name: 发布 Release             # git:release(附件由构建任务内 upload-attachments.sh 上传)
+        # 单 stage: Release 创建/描述/附件全部在构建任务内完成([7/7])。
+        # 不用 git:release 内置任务: 它跑在构建任务之后且会重建 Release
+        # (新 id + 附件清空), 实测导致已上传的 6 个附件全部丢失。
+        - name: 完整构建(内核+双镜像+发布)   # bash scripts/ci/build-full.sh
 ```
 
 ## 4. 构建环境镜像(containers/build-env/Dockerfile)
@@ -94,7 +95,7 @@ NaN
 | `fetch-kernel-src.sh` | 获取内核源码(git clone 清华镜像优先)+ 应用补丁 + 补丁状态跟踪 |
 | `cnb-rootfs-adapt.sh` | **CNB 沙箱适配**:mknod 容忍 patch、container 环境变量、第二阶段失败适配脚本(禁 python posix_spawn + feign 幂等) |
 | `fetch-waydroid-images.sh` | 从 ota.waydro.id 下载 Android system/vendor 镜像解压内嵌 |
-| `release-notes.sh` | 生成 RELEASE_NOTES.md(Release 描述) |
+| `release-notes.sh` | 生成 RELEASE_NOTES.md(Release 描述,由 [7/7] 构建任务内调用) |
 | `upload-attachments.sh` | 构建任务内用 CNB Release API 上传 6 个附件(内核包+双镜像+SHA256,三段式预签名) |
 
 ## 6. 构建流程(build-full.sh 七步)
@@ -164,13 +165,23 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
 `planck-debian/build/release` —— 后者曾是 rw 卷挂载点,路径错位曾导致
 [7/7] 上传全部 skip)。
 
-### [7/7] 上传附件到 Release
+### [7/7] 发布 Release(描述 + 6 附件)
 
-构建任务内(非流水线插件任务)用 CNB Release API 上传 6 个附件:
-内核 `planck-kernel-*.tar.zst` + SHA256、双镜像 `.img.tar.zst` + SHA256。
-文件全部来自 [6/6] 汇总目录 `build/release/`,普通目录 stat/open 正常。
-上传为三段式:POST `asset-upload-url` 拿预签名 URL → PUT 直传文件 →
-POST `verify_url` 完成。
+构建任务内(非流水线插件任务)完成全部发布动作,顺序:
+
+1. `release-notes.sh` 生成 `RELEASE_NOTES.md`(构建号/提交/内核 SHA256)。
+2. `upload-attachments.sh`:
+   - Release 幂等创建/复用(GET `/releases/tags/$TAG`,不存在则 POST 创建并
+     带描述;已存在则 PATCH 刷新 body)。
+   - 上传 6 个附件:内核 `planck-kernel-*.tar.zst` + SHA256、双镜像
+     `.img.tar.zst` + SHA256。文件全部来自 [6/6] 汇总目录
+     `build/release/`,普通目录 stat/open 正常。
+   - 上传为三段式:POST `asset-upload-url` 拿预签名 URL → PUT 直传文件 →
+     POST `verify_url` 完成。
+
+> **不要**在流水线里加 `git:release` 内置步骤:它运行在构建任务之后,
+> 会用新 id 重建 Release 导致已上传附件全部丢失(实测:上传 6 个成功后
+> 附件被清空,Release id 变化)。Release 生命周期必须由构建任务内脚本独占。
 
 ## 7. 缓存机制
 
@@ -219,6 +230,9 @@ CNB 构建节点宿主内核为 **5.4.241**,容器无特权,存在以下限制(�
   `planck-debian/build/release`(旧 rw 卷挂载点)则为空。另外 bash 的
   `$(<file 2>/dev/null || true)` 恒返回空(快速路径仅限纯 `$(<file)`),
   读内核版本请用 `cat` 或 glob。
+- **日志显示 6 个 `uploaded:` 但 Release 页为空**:流水线里残留
+  `git:release` 步骤会重建 Release 清空附件(见 §6 [7/7] 警示)。当前
+  配置已移除该步骤;若再出现,检查 .cnb.yml stages 是否被改回。
 - **内核缓存未命中**:节点轮换导致(见 §7),非错误。
 
 ## 10. 发布与验证
@@ -228,6 +242,14 @@ CNB 构建节点宿主内核为 **5.4.241**,容器无特权,存在以下限制(�
 2. 流水线完成后,Release 页面包含:内核 tar.zst + SHA256、双镜像
    `.img.tar.zst` + SHA256、发布说明(附件由构建任务内 [7/7] 上传)。
 3. 下载镜像刷写设备验证(本地 `dd` 到 UFS LUN0 或经设备刷写流程)。
+
+重发布/清理注意:
+
+- 已关联 Release 的 tag **无法删除**(CNB hook 拒绝),需先删 Release。
+- 删除 Release 需要 `repo-release:rw` 权限的令牌(git 令牌无此 scope,
+  返回 403);可到仓库 Releases 页网页删除,或提供带该 scope 的令牌。
+- 更新 tag 后重新构建即可,Release 会被构建任务复用并覆盖附件
+  (`overwrite: true`)。
 
 ## 11. 维护约定
 

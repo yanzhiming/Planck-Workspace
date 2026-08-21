@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# 发布流水线专用: 生成 RELEASE_NOTES.md，作为仓库 Release 的描述
-# （配合 .cnb.yml 中 git:release 内置任务的 descriptionFromFile 使用）。
+# 发布流水线专用: 生成 RELEASE_NOTES.md，作为仓库 Release 的描述。
+# 由 build-full.sh [7/7] 在构建任务内调用, 紧接着 upload-attachments.sh
+# 用它作为 Release body(创建时 POST / 复用时 PATCH)。
 # 依赖 CNB 内置环境变量（tag_push 事件）:
 #   CNB_BRANCH / CNB_COMMIT / CNB_COMMIT_SHORT / CNB_BUILD_WEB_URL /
 #   CNB_BUILD_ID / CNB_BUILD_USER / CNB_REPO_SLUG / CNB_DOCKER_REGISTRY /
