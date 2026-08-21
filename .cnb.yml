@@ -79,15 +79,8 @@ $:
           script: |
             set -e
             bash scripts/ci/build-full.sh
-        - name: 生成发布说明
-          script: bash scripts/ci/release-notes.sh
-        - name: 发布 Release
-          jobs:
-            - name: 创建或更新 Release
-              type: git:release
-              options:
-                latest: true
-                descriptionFromFile: RELEASE_NOTES.md
-            # 附件由构建任务内 scripts/ci/upload-attachments.sh 直接上传
-            # (attachments 插件任务在流水线成功前运行, 看不到本次构建的
-            #  卷写入; 构建任务内文件全部可见)
+          # Release 创建/描述/附件全部由构建任务内完成:
+          #   build-full.sh [7/7] 先跑 release-notes.sh 生成描述,
+          #   再跑 upload-attachments.sh 创建 Release + 上传 6 附件。
+          # 不用 git:release 内置任务: 它跑在构建任务之后且会重建
+          # Release, 导致已上传的附件全部丢失(实测 id 变化 + assets 清空)。

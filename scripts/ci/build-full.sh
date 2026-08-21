@@ -78,5 +78,8 @@ cp -a planck-debian/build/planck-debian-trixie-arm64-waydroid.img.sha256 build/r
 ls -la build/release/
 echo "==> build complete"
 
-echo "==> [7/7] 上传附件到 Release"
+echo "==> [7/7] 发布 Release(描述 + 6 附件)"
+# 描述在构建任务内生成(独立 stage 已移除); 上传脚本负责创建/复用
+# Release 并上传全部附件 —— 流水线不再有后续步骤重建 Release 丢附件。
+bash scripts/ci/release-notes.sh
 bash scripts/ci/upload-attachments.sh

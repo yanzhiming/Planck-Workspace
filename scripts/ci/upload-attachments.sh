@@ -27,12 +27,18 @@ TAG="${CNB_BRANCH:?missing CNB_BRANCH}"
 # ---- Release 幂等创建/复用 ----
 release_id=$(curl -s -H "$AUTH" -H "Accept: application/json" "$API/$ORG_REPO/-/releases/tags/$TAG" \
 	| python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+body=$(cat RELEASE_NOTES.md 2>/dev/null | head -c 4000 || true)
 if [[ -z $release_id ]]; then
-	body=$(cat RELEASE_NOTES.md 2>/dev/null | head -c 4000 || true)
 	release_id=$(curl -fsS -X POST "$API/$ORG_REPO/-/releases" \
 		-H "$AUTH" -H "Content-Type: application/json" -H "Accept: application/json" \
 		-d "$(python3 -c 'import json,sys; print(json.dumps({"tag_name":sys.argv[1],"name":sys.argv[1],"body":sys.argv[2],"target_commitish":"main"}))' "$TAG" "$body")" \
 		| python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+else
+	# 复用已存在 Release 时同步描述(重跑构建时 body 需要刷新)
+	curl -fsS -X PATCH "$API/$ORG_REPO/-/releases/$release_id" \
+		-H "$AUTH" -H "Content-Type: application/json" -H "Accept: application/json" \
+		-d "$(python3 -c 'import json,sys; print(json.dumps({"body":sys.argv[1]}))' "$body")" \
+		>/dev/null 2>&1 || true
 fi
 echo "release: $TAG (id=$release_id)"
 
