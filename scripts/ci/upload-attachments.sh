@@ -6,6 +6,12 @@
 # 本次构建写入的镜像产物对其不可见。改为在构建任务内用 CNB Release API
 # (与 Waydroid-OTA 的 update.sh 相同模式) 上传全部附件。
 #
+# 产物位置: build-full.sh 的 [6/6] 把全部产物汇总到 workspace 根下的
+# build/release/(普通目录, 与脚本 cwd 同源); 此前误读 planck-debian/build/release
+# (rw 卷挂载点, 该处为空) 导致 6 个附件全部 skip。注意 bash 的 $(<file) 快速
+# 路径只在纯 $(<file) 时生效, 带 2>/dev/null 或 || 会变成"只有重定向的命令"
+# 恒返回空, 因此不要用 $(<file 2>/dev/null || true) 读 kernel.release。
+#
 # 依赖 CNB 自动注入的环境变量: CNB_TOKEN / CNB_REPO_SLUG / CNB_BRANCH
 
 set -euo pipefail
@@ -14,9 +20,9 @@ workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$workspace"
 
 API=https://api.cnb.cool
-ORG_REPO=${CNB_REPO_SLUG:?missing CNB_REPO_SLUG}
+ORG_REPO="${CNB_REPO_SLUG:?missing CNB_REPO_SLUG}"
 AUTH="Authorization: Bearer ${CNB_TOKEN:?missing CNB_TOKEN}"
-TAG=${CNB_BRANCH:?missing CNB_BRANCH}
+TAG="${CNB_BRANCH:?missing CNB_BRANCH}"
 
 # ---- Release 幂等创建/复用 ----
 release_id=$(curl -s -H "$AUTH" -H "Accept: application/json" "$API/$ORG_REPO/-/releases/tags/$TAG" \
@@ -33,10 +39,10 @@ echo "release: $TAG (id=$release_id)"
 # ---- 附件上传(预签名 URL 三段式) ----
 upload() {
 	local file=$1 fname fsize resp up verify
-	[[ -f $file ]] || { echo "skip missing: $file"; return 0; }
-	# 直接 curl -T 卷上的文件: 压缩写入=open+write 已验证成功, 读取 open+read
-	# 对称可用; 之前失败的是 glob/find 的 readdir(遍历), 与这里无关。
-	# 不做 /tmp 中转: tmpfs 容量不确定(2.8G 单文件有风险)且多余。
+	if [[ ! -f $file ]]; then
+		echo "ERROR: missing attachment: $file" >&2
+		return 1
+	fi
 	fname=$(basename "$file"); fsize=$(stat -c%s "$file")
 	echo "==> uploading $fname ($((fsize/1024/1024)) MiB)"
 	resp=$(curl -fsS -X POST "$API/$ORG_REPO/-/releases/$release_id/asset-upload-url" \
@@ -49,17 +55,24 @@ upload() {
 	echo "uploaded: $fname"
 }
 
-# 显式文件列表(项目内文件名固定)。不用 glob/find: 两者在 rw 卷
-# 挂载的 build/release 上遍历异常(glob 不展开 / find 空结果),
-# 而 stat 具体路径(与 ls 同路径解析)正常。
-release=$(<planck-kernel/build/artifacts/kernel.release 2>/dev/null || true)
-[[ -n $release ]] || release=planck-dirty
-kernel_archive="planck-kernel/build/planck-kernel-$release.tar.zst"
+# 产物汇总目录: 与 build-full.sh [6/6] 的 mkdir/cp/tar 输出保持一致
+release_dir=build/release
+[[ -d $release_dir ]] || { echo "ERROR: $release_dir missing; run build-full.sh first" >&2; exit 1; }
+
+# 内核: [6/6] 已把 planck-kernel/build/planck-kernel-*.tar.zst* 复制进 release_dir;
+# 用 glob 取实际文件名(普通目录 readdir 正常), 不依赖 kernel.release 内容
+shopt -s nullglob
+kernel_archives=("$release_dir"/planck-kernel-*.tar.zst)
+if [[ ${#kernel_archives[@]} -ne 1 ]]; then
+	echo "ERROR: expected exactly 1 kernel archive in $release_dir, found ${#kernel_archives[@]}" >&2
+	exit 1
+fi
+kernel_archive=${kernel_archives[0]}
 upload "$kernel_archive"
 upload "$kernel_archive.sha256"
 for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
-	upload "planck-debian/build/release/$img.img.tar.zst"
-	upload "planck-debian/build/release/$img.img.tar.zst.sha256"
+	upload "$release_dir/$img.img.tar.zst"
+	upload "$release_dir/$img.img.tar.zst.sha256"
 done
 
 echo "==> attachments ready: https://cnb.cool/$ORG_REPO/-/releases/tag/$TAG"
