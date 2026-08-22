@@ -4,12 +4,21 @@ set -euo pipefail
 
 swapfile=/swapfile
 size=4G
+# 创建 swap 所需的最低剩余空间: size + 512M 余量(避免撑爆 root 分区导致
+# gdm 等写失败——12G Waydroid 镜像曾因内容+swap 满盘桌面起不来)
+min_free=$((4 * 1024 + 512))
 
 if swapon --show=NAME --noheadings | grep -Fxq "$swapfile"; then
 	exit 0
 fi
 
 if [[ ! -f $swapfile ]]; then
+	# 磁盘剩余空间不足时跳过 swap(日志提示, 不阻塞启动)
+	free_mib=$(df -Pm / | awk 'NR==2 { print $4 }')
+	if [[ ${free_mib:-0} -lt $min_free ]]; then
+		echo "planck-swap: only ${free_mib} MiB free, skipping ${size} swapfile" >&2
+		exit 0
+	fi
 	fallocate -l "$size" "$swapfile"
 	chmod 0600 "$swapfile"
 	mkswap "$swapfile" >/dev/null

@@ -21,7 +21,7 @@ fi
 : "${ROOTFS_PASSWORD:=planck}"
 : "${ROOTFS_LOCALE:=zh_CN.UTF-8}"
 : "${ROOTFS_TIMEZONE:=Asia/Shanghai}"
-: "${IMAGE_SIZE:=8G}"
+: "${IMAGE_SIZE:=12G}" # 默认 12G: 内容 ~4.2G + 4G swapfile 需余量(8G 会满盘)
 : "${EFI_SIZE_MIB:=512}"
 : "${KERNEL_OPTIONS:=console=tty0 console=ttyMSM0,115200n8 loglevel=4 panic=0 oops=panic usbcore.autosuspend=-1 usb-storage.quirks=0bda:9210:u systemd.log_level=info systemd.log_target=journal}"
 : "${IMAGE_PATH:=$PROJECT_DIR/build/planck-debian-${DEBIAN_SUITE}-arm64.img}"

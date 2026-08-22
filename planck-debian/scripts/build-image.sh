@@ -70,8 +70,11 @@ root_partuuid=$(sf_parse "$IMAGE_PATH" 2 uuid)
 	die "failed to parse partition table"
 
 # 3) fstab: 写入 root 分区 PARTUUID(在 mkfs 之前, 内容随后进入文件系统)
+# sfdisk 输出大写 PARTUUID, 但 udev 的 /dev/disk/by-partuuid 链接是小写;
+# 大写会导致 systemd-remount-fs 报 "can't find PARTUUID", 转小写后匹配。
 if grep -q '^# PARTUUID=REPLACE_WITH_ROOT_PARTUUID ' "$ROOTFS_DIR/etc/fstab"; then
-	sed -i "/^# PARTUUID=REPLACE_WITH_ROOT_PARTUUID /c\\PARTUUID=$root_partuuid / ext4 defaults 0 1" \
+	root_partuuid_lc=$(printf '%s' "$root_partuuid" | tr '[:upper:]' '[:lower:]')
+	sed -i "/^# PARTUUID=REPLACE_WITH_ROOT_PARTUUID /c\PARTUUID=$root_partuuid_lc / ext4 defaults 0 1" \
 		"$ROOTFS_DIR/etc/fstab"
 fi
 

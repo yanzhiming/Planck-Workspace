@@ -185,7 +185,7 @@ if [[ $DO_WAYDROID == 1 ]]; then
 	ROOTFS_DIR=build/rootfs-waydroid bash planck-debian/scripts/install-waydroid.sh planck-debian/build/rootfs-waydroid
 	install -d planck-debian/build/rootfs-waydroid/var/lib/waydroid/images
 	install -m 0644 "$WAYDROID_IMAGES_DIR/system.img" "$WAYDROID_IMAGES_DIR/vendor.img" planck-debian/build/rootfs-waydroid/var/lib/waydroid/images/
-	ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G bash planck-debian/scripts/build-image.sh
+	ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=16G bash planck-debian/scripts/build-image.sh
 fi
 
 if [[ $DO_PACKAGE == 1 ]]; then

@@ -47,8 +47,10 @@ install -d planck-debian/build/rootfs-waydroid/var/lib/waydroid/images
 install -m 0644 planck-debian/build/waydroid-images/system.img planck-debian/build/waydroid-images/vendor.img planck-debian/build/rootfs-waydroid/var/lib/waydroid/images/
 
 echo "==> [5/6] 双镜像构建"
-planck-debian/scripts/build-image.sh
-ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G planck-debian/scripts/build-image.sh
+# 基础版 12G: 内容 ~4.2G + 4G swapfile 需留足余量(8G 会满盘导致 gdm 起不来)
+IMAGE_SIZE=12G planck-debian/scripts/build-image.sh
+# Waydroid 版 16G: 内容 ~7.4G(含内嵌 Android 镜像 3.2G)+ 4G swapfile
+ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=16G planck-debian/scripts/build-image.sh
 
 echo "==> [6/6] 产物汇总与压缩"
 mkdir -p build/release
@@ -57,7 +59,7 @@ for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
   src="planck-debian/build/$img.img"
   dst="build/release/$img.img.tar.zst"
   echo "==> compressing $img (zstd -T0)"
-  # 12G 镜像压缩约 10 分钟, 期间 zstd 无输出会被 CNB 10 分钟超时强杀;
+  # 16G 镜像压缩约 10 分钟, 期间 zstd 无输出会被 CNB 10 分钟超时强杀;
   # 后台运行 + 每 30 秒心跳输出进度。
   tar -I "zstd -T0 -q" -cf "$dst" -C planck-debian/build "$img.img" &
   tar_pid=$!
