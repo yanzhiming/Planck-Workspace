@@ -1,8 +1,7 @@
 # CNB 云构建文档
 
 华为 MateBook E 2019 (Planck) 的完整镜像通过 **CNB 云原生构建**(cnb.cool)在
-**arm64 原生节点**上构建:内核、双 rootfs(基础 + Waydroid)、双镜像(基础版 12G +
-Waydroid 版 16G),并自动发布到仓库 Release(内核包 + 双镜像压缩包 + SHA256)。
+**arm64 原生节点**上构建:内核、rootfs、基础镜像(12G),并自动发布到仓库 Release(内核包 + 镜像压缩包 + SHA256)。
 
 ## 1. 与本地构建的关系
 
@@ -89,25 +88,24 @@ NaN
 
 | 脚本 | 职责 |
 | --- | --- |
-| `build-full.sh` | 全流程编排(7 步,见 §6);设置 CNB 环境变量并调用沙箱适配 |
+| `build-full.sh` | 全流程编排(6 步,见 §6);设置 CNB 环境变量并调用沙箱适配 |
 | `setup-sandbox.sh` | 生成 busybox tar wrapper(解压类走 busybox,创建类走 GNU tar)并隐藏 dpkg-deb |
 | `sandbox-probe.sh` | 沙箱能力探测(各 syscall errno、tar/busybox/cp/chroot 可用性)——排障用 |
 | `fetch-kernel-src.sh` | 获取内核源码(git clone 清华镜像优先)+ 应用补丁 + 补丁状态跟踪 |
 | `cnb-rootfs-adapt.sh` | **CNB 沙箱适配**:mknod 容忍 patch、container 环境变量、第二阶段失败适配脚本(禁 python posix_spawn + feign 幂等) |
-| `fetch-waydroid-images.sh` | 从 ota.waydro.id 下载 Android system/vendor 镜像解压内嵌 |
 | `release-notes.sh` | 生成 RELEASE_NOTES.md(Release 描述,由 [7/7] 构建任务内调用) |
-| `upload-attachments.sh` | 构建任务内用 CNB Release API 上传 6 个附件(内核包+双镜像+SHA256,三段式预签名) |
+| `upload-attachments.sh` | 构建任务内用 CNB Release API 上传 4 个附件(内核包+基础镜像+SHA256,三段式预签名) |
 
-## 6. 构建流程(build-full.sh 七步)
+## 6. 构建流程(build-full.sh 六步)
 
-### [0/6] 沙箱适配与探测
+### [0/5] 沙箱适配与探测
 
 1. `setup-sandbox.sh`:写入 `/usr/bin/tar` wrapper——解压类操作(`-x*`/`-t*`/`x*`/`t*`)
    交给 busybox tar(经典 syscall),创建类(`-cf`、`-I zstd`)交给 GNU tar;隐藏
    `/usr/bin/dpkg-deb` 迫使 debootstrap 走 ar+tar 提取路径。
 2. `sandbox-probe.sh`:输出沙箱能力(排障参考,失败不阻塞)。
 
-### [1/6] 内核源码
+### [1/5] 内核源码
 
 `fetch-kernel-src.sh`:优先复用缓存(见 §7),否则从清华镜像
 `git clone --depth 1 --branch v6.18.2`(回退 kernel.org),然后应用
@@ -115,13 +113,13 @@ NaN
 100% 干净应用)。补丁应用状态记录在 `src/.planck-patch-state`(补丁集 SHA256):
 状态一致则跳过重放,不一致则重建干净树后重打。
 
-### [2/6] 内核构建
+### [2/5] 内核构建
 
 arm64 原生节点:`CROSS_COMPILE=""` 使用原生 gcc;`make -C planck-kernel build` +
 `package`。产物:`planck-kernel/build/artifacts/`(Image、DTB、modules、config、
 kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
 
-### [3/6] 基础 rootfs
+### [3/5] 基础 rootfs
 
 `make -C planck-debian rootfs`(debootstrap):
 
@@ -132,17 +130,7 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
   posix_spawn、feign 幂等)后重试一次。
 - 后续配置:locale、用户 planck、Rime、overlay、内核模块、initramfs、fstab。
 
-### [4/6] Waydroid rootfs
-
-1. `cp -a` 复制基础 rootfs 为 rootfs-waydroid。
-2. `install-waydroid.sh`:apt 安装 lxc/dnsmasq/iptables/nftables/python3-dbus,
-   dpkg 安装 sid 版 waydroid 系 deb(python3-dbus 依赖与 `dpkg -i || true` 容错),
-   patch user_manager.py(桌面文件由 waydroid-gen-desktops.sh 管理)。
-3. `fetch-waydroid-images.sh`:下载 Android system(1264 MiB)/vendor(140 MiB)
-   镜像并解压。
-4. 镜像内嵌到 `rootfs-waydroid/var/lib/waydroid/images/`(免首启下载)。
-
-### [5/6] 双镜像构建(无挂载方案)
+### [4/5] 基础镜像构建(无挂载方案)
 
 `build-image.sh` 全程不依赖 mount/losetup(沙箱不可用):
 
@@ -155,17 +143,16 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
    initrd、systemd-boot、loader 配置)→ `dd` 到分区偏移。
 6. SHA256 汇总。
 
-基础版 12G(`planck-debian-trixie-arm64.img`)+ Waydroid 版 16G
-(`ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=16G`)。
+基础镜像 12G(`planck-debian-trixie-arm64.img`)。
 
-### [6/6] 产物汇总与压缩
+### [5/5] 产物汇总与压缩
 
-`tar -I "zstd -T0 -q"` 压缩双镜像为 `.img.tar.zst`(基础 ~1.7G、Waydroid ~2.8G)
+`tar -I "zstd -T0 -q"` 压缩镜像为 `.img.tar.zst`(~1.7G)
 并生成 SHA256,连同内核包汇总到 **工作区根 `build/release/`**(不是
 `planck-debian/build/release` —— 后者曾是 rw 卷挂载点,路径错位曾导致
 [7/7] 上传全部 skip)。
 
-### [7/7] 发布 Release(描述 + 6 附件)
+### [6/6] 发布 Release(描述 + 4 附件)
 
 构建任务内(非流水线插件任务)完成全部发布动作,顺序:
 
@@ -173,8 +160,8 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
 2. `upload-attachments.sh`:
    - Release 幂等创建/复用(GET `/releases/tags/$TAG`,不存在则 POST 创建并
      带描述;已存在则 PATCH 刷新 body)。
-   - 上传 6 个附件:内核 `planck-kernel-*.tar.zst` + SHA256、双镜像
-     `.img.tar.zst` + SHA256。文件全部来自 [6/6] 汇总目录
+   - 上传 4 个附件:内核 `planck-kernel-*.tar.zst` + SHA256、基础镜像
+     `.img.tar.zst` + SHA256。文件全部来自 [5/5] 汇总目录
      `build/release/`,普通目录 stat/open 正常。
    - 上传为三段式:POST `asset-upload-url` 拿预签名 URL → PUT 直传文件 →
      POST `verify_url` 完成。
@@ -218,7 +205,7 @@ CNB 构建节点宿主内核为 **5.4.241**,容器无特权,存在以下限制(�
 
 - **观察日志**:每次构建的完整日志可在流水线页面查看,失败原因通常在日志尾部
   (`cnb.log` 或流水线控制台)。
-- **沙箱能力**:[0/6] 的探测输出给出各 syscall 的 errno——对比
+- **沙箱能力**:[0/5] 的探测输出给出各 syscall 的 errno——对比
   `openat2 ENOSYS`、`mknodat EPERM`(节点差异)等即可判断环境。
 - **rootfs 失败**:看 `debootstrap stage 2 failed` 后 dump 的
   `debootstrap.log`(tail 80 行)。python3-minimal 失败 = posix_spawn 问题,
@@ -226,7 +213,7 @@ CNB 构建节点宿主内核为 **5.4.241**,容器无特权,存在以下限制(�
 - **镜像失败**:检查 `sfdisk`/`mkfs.ext4 -d`/`mformat` 是否就绪(fdisk、e2fsprogs、
   mtools 包),以及 ROOTFS_DIR 路径(相对路径相对 planck-debian 解析)。
 - **附件缺失**:先看 [7/7] 日志是 `uploaded:` 还是 `skip missing`/报错。
-  产物在**工作区根 `build/release/`**([6/6] 汇总目录);若读的是
+  产物在**工作区根 `build/release/`**([5/5] 汇总目录);若读的是
   `planck-debian/build/release`(旧 rw 卷挂载点)则为空。另外 bash 的
   `$(<file 2>/dev/null || true)` 恒返回空(快速路径仅限纯 `$(<file)`),
   读内核版本请用 `cat` 或 glob。

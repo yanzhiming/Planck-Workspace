@@ -4,7 +4,7 @@
 # CNB 流水线内直接上传附件到 Release(构建任务容器内执行, 文件全部可见)。
 # 背景: attachments 插件任务运行在流水线成功前, 只能看到卷的共享副本,
 # 本次构建写入的镜像产物对其不可见。改为在构建任务内用 CNB Release API
-# (与 Waydroid-OTA 的 update.sh 相同模式) 上传全部附件。
+# 上传全部附件(内核 tar.zst+sha256、基础镜像 img.tar.zst+sha256, 共 4 个)。
 #
 # 产物位置: build-full.sh 的 [6/6] 把全部产物汇总到 workspace 根下的
 # build/release/(普通目录, 与脚本 cwd 同源); 此前误读 planck-debian/build/release
@@ -76,7 +76,7 @@ fi
 kernel_archive=${kernel_archives[0]}
 upload "$kernel_archive"
 upload "$kernel_archive.sha256"
-for img in planck-debian-trixie-arm64 planck-debian-trixie-arm64-waydroid; do
+for img in planck-debian-trixie-arm64; do
 	upload "$release_dir/$img.img.tar.zst"
 	upload "$release_dir/$img.img.tar.zst.sha256"
 done

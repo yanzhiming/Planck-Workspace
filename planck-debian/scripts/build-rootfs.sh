@@ -116,10 +116,6 @@ fi
 
 "$PROJECT_DIR/scripts/install-rime-ice.sh" "$ROOTFS_DIR"
 
-if [[ ${BUILD_WAYDROID:-0} == 1 ]]; then
-	"$PROJECT_DIR/scripts/install-waydroid.sh" "$ROOTFS_DIR"
-fi
-
 install -d "$ROOTFS_DIR/etc" "$ROOTFS_DIR/etc/NetworkManager/system-connections"
 printf 'planck\n' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/apt/sources.list.d/planck.sources" <<EOF

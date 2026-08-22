@@ -6,10 +6,8 @@
 #   任意 tag 推送     → 发布版本流水线(arm64 构建节点原生构建):
 #                       1. 内核源码 + 补丁, 原生编译 arm64 内核并打包
 #                       2. 基础 rootfs(debootstrap 原生 arm64, 无 QEMU)
-#                       3. Waydroid rootfs(副本 + waydroid 软件 + 从
-#                          ota.waydro.id 下载 Android 镜像内嵌)
-#                       4. 双镜像(基础版 8G + Waydroid 版 12G)
-#                       5. 创建/更新 Release, 上传内核与镜像附件
+#                       3. 基础镜像(12G)
+#                       4. 创建/更新 Release, 上传内核与镜像附件
 #
 # 发布方式: 推送版本 tag, 如
 #   git tag v0.1.0 && git push origin v0.1.0
