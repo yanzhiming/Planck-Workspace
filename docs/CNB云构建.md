@@ -1,8 +1,8 @@
 # CNB 云构建文档
 
 华为 MateBook E 2019 (Planck) 的完整镜像通过 **CNB 云原生构建**(cnb.cool)在
-**arm64 原生节点**上构建:内核、双 rootfs(基础 + Waydroid)、双镜像(基础版 8G +
-Waydroid 版 12G),并自动发布到仓库 Release(内核包 + 双镜像压缩包 + SHA256)。
+**arm64 原生节点**上构建:内核、双 rootfs(基础 + Waydroid)、双镜像(基础版 12G +
+Waydroid 版 16G),并自动发布到仓库 Release(内核包 + 双镜像压缩包 + SHA256)。
 
 ## 1. 与本地构建的关系
 
@@ -155,8 +155,8 @@ kernel.release)与 `planck-kernel-6.18.2-planck-dirty.tar.zst`。
    initrd、systemd-boot、loader 配置)→ `dd` 到分区偏移。
 6. SHA256 汇总。
 
-基础版 8G(`planck-debian-trixie-arm64.img`)+ Waydroid 版 12G
-(`ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=12G`)。
+基础版 12G(`planck-debian-trixie-arm64.img`)+ Waydroid 版 16G
+(`ROOTFS_DIR=build/rootfs-waydroid IMAGE_PATH=build/planck-debian-trixie-arm64-waydroid.img IMAGE_SIZE=16G`)。
 
 ### [6/6] 产物汇总与压缩
 

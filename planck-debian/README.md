@@ -36,7 +36,7 @@ make package
 
 - `build/rootfs/`：已安装 overlay 和内核的 arm64 rootfs
 - `build/planck-debian-trixie-arm64.img`：GPT/UEFI 可刷写镜像（大小由
-  `IMAGE_SIZE` 控制，默认 8G）
+  `IMAGE_SIZE` 控制，默认 12G）
 - `build/planck-debian-trixie-arm64.img.sha256`：镜像校验文件
 - `build/planck-debian-trixie-arm64.tar.zst`：rootfs 归档（`make package`）
 

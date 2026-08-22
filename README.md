@@ -125,7 +125,7 @@ v6.18.2 上下文手工调整过，见 `planck-kernel/docs/`）。
 | `make check` | — | 校验工具链、内核源码、固件校验和与仓库一致性 |
 | `make kernel` | `planck-kernel/build/artifacts/`（Image、DTB、modules、config） | 交叉编译 arm64 内核 |
 | `make rootfs` | `planck-debian/build/rootfs/` | debootstrap + QEMU 二阶段 + overlay + initramfs |
-| `make image` | `planck-debian/build/planck-debian-trixie-arm64.img(.sha256)` | GPT/UEFI 可刷写镜像（大小由 `IMAGE_SIZE` 控制，默认 8G） |
+| `make image` | `planck-debian/build/planck-debian-trixie-arm64.img(.sha256)` | GPT/UEFI 可刷写镜像（大小由 `IMAGE_SIZE` 控制，默认 12G） |
 | `make package` | `...tar.zst` 及 SHA256 | rootfs 归档 |
 | **CNB 云构建** | 内核 + 基础/ Waydroid 双镜像 + Release 附件 | 推送版本 tag（见 [docs/CNB云构建.md](docs/CNB云构建.md)） |
 
@@ -236,8 +236,8 @@ Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay
 ### 一键构建(推荐)
 
 ```bash
-sudo ./scripts/local-build.sh                 # 完整构建: 内核 + rootfs + 基础镜像(8G)
-sudo ./scripts/local-build.sh --waydroid      # 额外构建 Waydroid 版镜像(12G)
+sudo ./scripts/local-build.sh                 # 完整构建: 内核 + rootfs + 基础镜像(12G)
+sudo ./scripts/local-build.sh --waydroid      # 额外构建 Waydroid 版镜像(16G)
 #                                            #   WAYDROID_IMAGES_DIR=含 system.img/vendor.img 的目录
 sudo ./scripts/local-build.sh --kernel-only   # 只构建内核
 sudo ./scripts/local-build.sh --no-kernel     # 跳过内核(复用已有产物)
