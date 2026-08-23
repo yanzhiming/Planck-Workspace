@@ -1,0 +1,294 @@
+diff --git a/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+index e06377f21..93f8bcdd1 100644
+--- a/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
++++ b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+@@ -680,7 +680,8 @@ port {
+ 			gc5025_out: endpoint {
+ 				remote-endpoint = <&csiphy1_in>;
+ 				data-lanes = <1 2>;
+-				link-frequencies = /bits/ 64 <432000000>;
++				/* 720 MHz DDR link clock = 1.44 Gbit/s per lane (Windows original) */
++				link-frequencies = /bits/ 64 <720000000>;
+ 			};
+ 		};
+ 	};
+diff --git a/drivers/media/i2c/gc5025.c b/drivers/media/i2c/gc5025.c
+index 812b06881..d65850134 100644
+--- a/drivers/media/i2c/gc5025.c
++++ b/drivers/media/i2c/gc5025.c
+@@ -36,9 +36,10 @@
+ 
+ #define GC5025_LANES			2
+ #define GC5025_BITS_PER_SAMPLE		10
+-#define GC5025_LINK_FREQ_MHZ		432000000
++/* Windows original firmware: DDR link clock 720 MHz (1.44 Gbit/s/lane) */
++#define GC5025_LINK_FREQ_MHZ		720000000
+ /* pixel rate = link frequency * 2 * lanes / BITS_PER_SAMPLE */
+-#define GC5025_PIXEL_RATE		(GC5025_LINK_FREQ_MHZ * 2 * 2 / 10)
++#define GC5025_PIXEL_RATE		(GC5025_LINK_FREQ_MHZ * 2ULL * 2 / 10)
+ #define GC5025_XVCLK_FREQ		24000000
+ 
+ #define CHIP_ID				0x5025
+@@ -407,7 +408,7 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0xfe, 0x00},
+ 	{0x88, 0x03},
+ 
+-    /* Cisctl & Analog */
++	/* Cisctl & Analog */
+ 	{0x03, 0x07},
+ 	{0x04, 0x08},
+ 	{0x05, 0x02},
+@@ -419,82 +420,67 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0x0e, 0x9c},
+ 	{0x0f, 0x0a},
+ 	{0x10, 0x30},
+-	{0x17, 0xc0}, //GC5025_MIRROR
++	{0x17, 0xc0},
+ 	{0x18, 0x02},
+ 	{0x19, 0x17},
+-	{0x1a, 0x1a},
+-	{0x1e, 0x90},
++	{0x1a, 0x0a},
++	{0x1c, 0x1c},
++	{0x1d, 0x13},
++	{0x1e, 0xa0},
+ 	{0x1f, 0xb0},
+-	{0x20, 0x2b},
+-	{0x21, 0x2b},
+-	{0x26, 0x2b},
++	{0x20, 0x22},
++	{0x21, 0x22},
++	{0x26, 0x22},
+ 	{0x25, 0xc1},
+ 	{0x27, 0x64},
+ 	{0x28, 0x00},
+-	{0x29, 0x3f},
++	{0x29, 0x44},
+ 	{0x2b, 0x80},
++	{0x2f, 0x4a},
+ 	{0x30, 0x11},
+ 	{0x31, 0x20},
+-	{0x32, 0xa0},
++	{0x32, 0xc0},
+ 	{0x33, 0x00},
+-	{0x34, 0x55},
++	{0x34, 0x60},
++	{0x38, 0x02},
++	{0x39, 0x00},
+ 	{0x3a, 0x00},
+ 	{0x3b, 0x00},
+-	{0x81, 0x60},
++	{0x3c, 0x02},
++	{0x3d, 0x02},
++	{0x81, 0x50},
+ 	{0xcb, 0x02},
+-	{0xcd, 0x2d},
++	{0xcd, 0x4d},
+ 	{0xcf, 0x50},
+ 	{0xd0, 0xb3},
+-	{0xd1, 0x18},
++	{0xd1, 0x19},
++	{0xd3, 0xcc},
+ 	{0xd9, 0xaa},
+ 	{0xdc, 0x03},
+-	{0xdd, 0xaa},
++	{0xdd, 0xc8},
+ 	{0xe0, 0x00},
+-	{0xe1, 0x0a},
++	{0xe1, 0x1c},
+ 	{0xe3, 0x2a},
+-	{0xe4, 0xa0},
++	{0xe4, 0xc0},
+ 	{0xe5, 0x06},
+ 	{0xe6, 0x10},
+-	{0xe7, 0xc2},
++	{0xe7, 0xc3},
+ 	{0xfe, 0x10},
+ 	{0xfe, 0x00},
+ 	{0xfe, 0x10},
+ 	{0xfe, 0x00},
+-
+-	/* doublereset regs */
+-	{0x1c, 0x1c},
+-	{0x2f, 0x4a},
+-	{0x38, 0x02},
+-	{0x39, 0x00},
+-	{0x3c, 0x02},
+-	{0x3d, 0x02},
+-	{0xd3, 0xcc},
+-	{0x43, 0x03},
+-	{0x1d, 0x13},
+-	// /* no doublereset regs*/
+-	// {0x1c, 0x2c},
+-	// {0x2f, 0x4d},
+-	// {0x38, 0x04},
+-	// {0x39, 0x02},
+-	// {0x3c, 0x08},
+-	// {0x3d, 0x0f},
+-	// {0xd3, 0xc4},
+-	// {0x43, 0x08},
+-	// {0x1d, 0x00},
+-
+-	/* ISP */
+ 	{0x80, 0x10},
+ 	{0x89, 0x03},
++	{0x8b, 0x39},
+ 	{0xfe, 0x01},
+-	{0x88, 0xf7},
++	{0x88, 0x00},
+ 	{0x8a, 0x03},
+ 	{0x8e, 0xc7},
+-
+-	/* BLK */
+ 	{0xfe, 0x00},
+ 	{0x40, 0x22},
+ 	{0x41, 0x28},
+ 	{0x42, 0x04},
++	{0x43, 0x03},
+ 	{0x4e, 0x0f},
+ 	{0x4f, 0xf0},
+ 	{0x67, 0x0c},
+@@ -502,23 +488,24 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0xaf, 0x04},
+ 	{0x60, 0x00},
+ 	{0x61, 0x80},
+-
+-	/* gain */
+-	{0xb0, 0x58},
++	{0xb0, 0x4d},
+ 	{0xb1, 0x01},
+ 	{0xb2, 0x00},
+ 	{0xb6, 0x00},
+-
+-	/* Crop window */
+ 	{0x91, 0x00},
+-	{0x92, 0x02}, //GC5025_STARTX
+-	{0x94, 0x03}, //GC5025_STARTY
+-
+-	/* MIPI */
++	{0x92, 0x02},
++	{0x93, 0x00},
++	{0x94, 0x03},
++	{0x95, 0x07},
++	{0x96, 0x98},
++	{0x97, 0x0a},
++	{0x98, 0x20},
+ 	{0xfe, 0x03},
+-	{0x02, 0x03},
++	{0x02, 0x05},
+ 	{0x03, 0x8e},
+ 	{0x06, 0x80},
++	{0x12, 0xa8},
++	{0x13, 0x0c},
+ 	{0x15, 0x00},
+ 	{0x16, 0x09},
+ 	{0x18, 0x0a},
+@@ -532,7 +519,6 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0x2a, 0x0a},
+ 	{0x2b, 0x08},
+ 	{0xfe, 0x00},
+-	{0x3f, 0x91},
+ 	{REG_NULL, 0x00},
+ };
+ 
+@@ -819,6 +805,24 @@ static int __gc5025_start_stream(struct gc5025 *gc5025)
+ 	ret |= gc5025_write_reg(gc5025->client,
+ 		GC5025_REG_CTRL_MODE,
+ 		GC5025_MODE_STREAMING);
++
++	/* Planck debug: read back key registers after stream-on */
++	{
++		u8 dbg = 0;
++		gc5025_read_reg(gc5025->client, 0x3f, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x3f=0x%02x\n", dbg);
++		gc5025_read_reg(gc5025->client, 0x95, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x95=0x%02x\n", dbg);
++		gc5025_read_reg(gc5025->client, 0x96, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x96=0x%02x\n", dbg);
++		gc5025_read_reg(gc5025->client, 0x97, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x97=0x%02x\n", dbg);
++		gc5025_read_reg(gc5025->client, 0x98, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x98=0x%02x\n", dbg);
++		gc5025_read_reg(gc5025->client, 0x26, &dbg);
++		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x26=0x%02x\n", dbg);
++	}
++
+ 	return ret;
+ }
+ 
+diff --git a/drivers/media/platform/qcom/camss/camss-csid-4-1.c b/drivers/media/platform/qcom/camss/camss-csid-4-1.c
+index 6998e1c52..435a9e789 100644
+--- a/drivers/media/platform/qcom/camss/camss-csid-4-1.c
++++ b/drivers/media/platform/qcom/camss/camss-csid-4-1.c
+@@ -146,6 +146,8 @@ static irqreturn_t csid_isr(int irq, void *dev)
+ 	value = readl_relaxed(csid->base + CAMSS_CSID_IRQ_STATUS);
+ 	writel_relaxed(value, csid->base + CAMSS_CSID_IRQ_CLEAR_CMD);
+ 
++	dev_info(csid->camss->dev, "CSID IRQ status 0x%08x\n", value);
++
+ 	if ((value >> 11) & 0x1)
+ 		complete(&csid->reset_complete);
+ 
+diff --git a/drivers/media/platform/qcom/camss/camss-csid-4-7.c b/drivers/media/platform/qcom/camss/camss-csid-4-7.c
+index 66054d487..0efca61a8 100644
+--- a/drivers/media/platform/qcom/camss/camss-csid-4-7.c
++++ b/drivers/media/platform/qcom/camss/camss-csid-4-7.c
+@@ -165,6 +165,8 @@ static irqreturn_t csid_isr(int irq, void *dev)
+ 	value = readl_relaxed(csid->base + CAMSS_CSID_IRQ_STATUS);
+ 	writel_relaxed(value, csid->base + CAMSS_CSID_IRQ_CLEAR_CMD);
+ 
++	dev_info(csid->camss->dev, "CSID IRQ status 0x%08x\n", value);
++
+ 	if ((value >> 11) & 0x1)
+ 		complete(&csid->reset_complete);
+ 
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-2ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-2ph-1-0.c
+index 9d67e7fa6..6ceaccc46 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy-2ph-1-0.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy-2ph-1-0.c
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include "camss-csiphy.h"
++#include "camss.h"
+ 
+ #include <linux/delay.h>
+ #include <linux/interrupt.h>
+@@ -105,6 +106,9 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+ 
+ 	settle_cnt = csiphy_settle_cnt_calc(link_freq, csiphy->timer_clk_rate);
+ 
++	dev_info(csiphy->camss->dev, "CSIPHY lanes_enable link_freq=%lld timer=%u settle=%u lane_mask=0x%x\n",
++		 link_freq, csiphy->timer_clk_rate, settle_cnt, lane_mask);
++
+ 	writel_relaxed(0x1, csiphy->base +
+ 		       CAMSS_CSI_PHY_GLBL_T_INIT_CFG0);
+ 	writel_relaxed(0x1, csiphy->base +
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+index a229ba04b..377f30177 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+@@ -935,6 +935,9 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+ 
+ 	settle_cnt = csiphy_settle_cnt_calc(link_freq, csiphy->timer_clk_rate);
+ 
++	dev_info(csiphy->camss->dev, "3PH lanes_enable link_freq=%lld timer=%u settle=%u lanes=%u lane_mask=0x%x\n",
++		 link_freq, csiphy->timer_clk_rate, settle_cnt, c->num_data, lane_mask);
++
+ 	val = CSIPHY_3PH_CMN_CSI_COMMON_CTRL5_CLK_ENABLE;
+ 	for (i = 0; i < c->num_data; i++)
+ 		val |= BIT(c->data[i].pos * 2);
+diff --git a/drivers/media/platform/qcom/camss/camss-video.c b/drivers/media/platform/qcom/camss/camss-video.c
+index 831486e14..0ade6c3a1 100644
+--- a/drivers/media/platform/qcom/camss/camss-video.c
++++ b/drivers/media/platform/qcom/camss/camss-video.c
+@@ -272,7 +272,9 @@ static int video_start_streaming(struct vb2_queue *q, unsigned int count)
+ 		entity = pad->entity;
+ 		subdev = media_entity_to_v4l2_subdev(entity);
+ 
++		dev_info(video->camss->dev, "s_stream(1) on %s\n", subdev->name);
+ 		ret = v4l2_subdev_call(subdev, video, s_stream, 1);
++		dev_info(video->camss->dev, "s_stream(1) %s ret=%d\n", subdev->name, ret);
+ 		if (ret < 0 && ret != -ENOIOCTLCMD)
+ 			goto error;
+ 	}

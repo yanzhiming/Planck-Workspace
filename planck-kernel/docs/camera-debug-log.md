@@ -4,20 +4,33 @@
 
 记录 Huawei MateBook E 2019（SDM850）在 Planck Debian/Linux 下的前、后摄像头调试过程，避免重复测试，并为后续驱动、设备树和图像处理工作提供依据。
 
-最后更新：2026-07-20（Asia/Shanghai）
+最后更新：2026-08-23（Asia/Shanghai）
 
 ## 2. 项目及测试环境
 
-- 工作区：`/home/siem/文档/Projects/planck-workspace`
-- 内核源码：`planck-workspace/planck-kernel/src`
-- 远程测试设备：`10.0.0.118`
-- 用户：`planck`
-- 运行内核：`6.18.2-planck-ga49cccfa7c9c-dirty`
+- 工作区：`/home/siem/Planck-Workspace`（原 `/home/siem/文档/Projects/planck-workspace`）
+- 内核源码：`planck-kernel/src`（独立 git 仓库，位于 Planck-Workspace 内）
+- 远程测试设备：`10.0.0.142`（原 10.0.0.118）
+- 用户：`planck`（已加入 `video` 组，否则 /dev/media* 权限拒绝）
+- 运行内核：`6.18.2-planck-dirty`（2026-08-22 CNB 构建，v0.1.1）
 - Media Controller：`/dev/media0`
-- 前摄传感器：GalaxyCore GC5025，I²C 地址 `17-0036`
+- 前摄传感器：GalaxyCore GC5025，I²C 地址 `17-0036`（i2c-17）
 - 后摄传感器：Samsung S5K3L6
 - 前摄驱动：`drivers/media/i2c/gc5025.c`
-- 前摄模块路径：`/lib/modules/6.18.2-planck-ga49cccfa7c9c-dirty/kernel/drivers/media/i2c/gc5025.ko`
+- 前摄模块路径：`/lib/modules/6.18.2-planck-dirty/kernel/drivers/media/i2c/gc5025.ko`
+
+> **重要：新内核（6.18.2-planck-dirty）的 video 节点编号与旧内核不同！**
+>
+> - `/dev/video0` = `msm_vfe0_video0`（前/后摄正确 RAW 输出节点）
+> - `/dev/video2` = `msm_vfe0_video2`（旧文档误认为 video2 是 VFE0 video0）
+>
+> 使用 `/dev/video2` 会导致 STREAMON 返回 `-EPIPE`（video_check_format 取不到匹配格式）。
+
+参考资料：
+
+- `/home/siem/文档/Projects/MT6735&37_GC5025_Driver_20170512`
+- `/home/siem/文档/Projects/matebooke2019/FileRepository`
+- Windows 前摄驱动包：`qccamfrontsensor850.inf_arm64_33c1d135841ceed3`（`gc5025sensor.bin` 解码见 `gc5025-windows-decode.md`）
 
 参考资料：
 
@@ -34,6 +47,18 @@
 - 传感器、MIPI 链路和 RAW 数据采集基本可用。
 - 颜色异常更可能与 Bayer 排列、RAW 解码参数、白平衡或 ISP 缺失有关。
 - 后摄问题暂时搁置，优先处理完全无帧的前摄。
+
+**2026-08-23 复测确认后摄在新内核下仍然出帧**（camss/PHY/VFE 全链路正常，问题特定于前摄 GC5025）：
+
+```bash
+media-ctl -d /dev/media0 -r
+media-ctl -d /dev/media0 -l "msm_csiphy0:1 -> msm_csid0:0 [1]"
+media-ctl -d /dev/media0 -l "msm_csid0:1 -> msm_vfe0_rdi0:0 [1]"
+# s5k3l6xx 全部相关 pad 设 SGRBG8_1X8/2104x1560
+timeout 8 v4l2-ctl -d /dev/video0 --set-fmt-video=width=2104,height=1560,pixelformat=GRBG \
+  --stream-mmap=4 --stream-count=1 --stream-to=/tmp/rear.raw
+# → 3294720 字节 = 2112(bytesperline 对齐) × 1560，出帧成功
+```
 
 ## 4. 前摄拓扑及正确采集节点
 
@@ -444,3 +469,44 @@ STANDBY=0 -> STANDBY=1 -> RESET=0 -> RESET=1
 当前 MateBook DTS 中前摄 sensor endpoint 使用 `data-lanes = <1 2>`，CSIPHY1 输入端使用 `<0 1>`；后摄也采用同样的 sensor/receiver 编号转换，但后摄能出图。下一次实机调试应在 `csiphy_stream_on()` 和 `lanes_enable()` 打印前后摄最终 PHY index、lane mask、link frequency、settle count 及 common-status，而不是继续扩大 GC5025 寄存器试验范围。
 
 已加入最小调试输出到 `camss-csiphy-3ph-1-0.c`，记录 `phy_cfg`、`num_data`、`lane_mask`、`link_freq`、`timer_clk` 和 `settle`，并成功交叉编译目标对象。该改动只增加日志，不改变寄存器写入或采集流程。
+## 11. 2026-08-23 调试进展（10.0.0.142 / 6.18.2-planck-dirty）
+
+### 11.1 当天完成的工作
+
+1. **修正 video 节点编号**：新内核 /dev/video0 才是 msm_vfe0_video0，旧文档的 /dev/video2 是 vfe0_video2。使用正确节点后 STREAMON 的 -EPIPE（video_check_format）消失。
+2. **STREAMON 阶段彻底打通**：media-ctl 必须设置链路全部 pad 的格式（gc5025/csiphy1/csid0/vfe0_rdi0 的 pad0+pad1），否则 v4l2_subdev_link_validate_default 因格式不一致返回 -EPIPE（camss-video.c 的 video_device_pipeline_alloc_start 失败）。配置完整后 STREAMON 成功，进入“等待帧超时”阶段。
+3. **DTB 实际加载位置是 ESP 分区**：systemd-boot 从 /efi/EFI/Linux/sdm850-huawei-matebook-e-2019.dtb 加载 DTB，**不是 /boot/**。改 DTS 后必须同步替换 ESP 中的 DTB 并重启才生效（/proc/device-tree 验证）。
+4. **link frequency 对齐 Windows 原厂 720 MHz**：gc5025sensor.bin 解码出 per-lane 1.44 Gbit/s（DDR 720 MHz，line_length 4800 × frame_length 2000 × 30fps × 10bit = 2.88 Gbit/s 吻合）。驱动 GC5025_LINK_FREQ_MHZ 与 DTS link-frequencies 均改为 720 MHz（含 ESP DTB）。camss 调试打印确认实际生效：3PH lanes_enable link_freq=720000000 timer=240000000 settle=15 lanes=2 lane_mask=0x83。
+   - 注意：GC5025_PIXEL_RATE = 720000000 * 2ULL * 2 / 10（720M×4 会 int 溢出，必须 ULL）。
+5. **寄存器表替换为 Windows 原厂表**：gc5025_global_regs 整体替换为 Windows mode-2592x1944 表（含 0x8b=0x39、0x91-0x98 MIPI 区、page3 0x02=0x05、0x12=0xa8/0x13=0x0c 等）。同时根据驱动检测 DR_State=true（“double reset on”，0x26&0x03≠1），把 9 个 doublereset 相关寄存器改回 doublereset 组（0x1c=0x1c、0x1d=0x13、0x2f=0x4a、0x38=0x02、0x39=0x00、0x3c=0x02、0x3d=0x02、0x43=0x03、0xd3=0xcc）。
+6. **camss/gc5025 加调试打印并重编**（vermagic 对齐 6.18.2-planck-dirty）：
+   - camss-video.c：s_stream 遍历打印（确认 vfe0_rdi0 → csid0 → csiphy1 → gc5025 全部 ret=0）；
+   - camss-csiphy-3ph-1-0.c：lanes_enable 打印 link_freq/settle/lane_mask（sdm845 用 3ph，不是 2ph）；
+   - camss-csid-4-7.c：CSID IRQ status 打印（sdm845 用 4-7，不是 4-1）；
+   - gc5025.c：stream-on 后寄存器回读打印。
+7. **传感器寄存器回读确认**（stream-on 后）：
+   - 0x3f = 0x00：stream-on 命令写入 0x91 后回读 0x00（可能是 one-shot 命令寄存器，或流未真正启动，待定）；
+   - 0x95=0x07、0x96=0x98、0x97=0x0a、0x98=0x20：Windows MIPI 配置全部写入生效；
+   - 0x26=0x22：与 double reset on 检测一致。
+8. **后摄对照测试确认链路正常**：s5k3l6xx（SGRBG8_1X8/2104x1560，pixelformat=GRBG）经 csiphy0→csid0→vfe0_rdi0→video0 成功出帧（3294720 字节）。结论：camss/PHY/VFE/中断全链路无问题，问题 100% 特定于 GC5025 的 MIPI 输出。
+
+### 11.2 当前状态
+
+- 前摄：STREAMON 成功，等待帧超时，/tmp/f.raw 0 字节；CSID 中断无帧/无错误（CSID IRQ status 打印从未出现）；sensor I²C 通信、寄存器表写入、时钟、电源均正常。
+- 后摄：正常出帧（颜色问题未处理）。
+
+### 11.3 下一步方向（按优先级）
+
+1. **GC5025 STANDBY/PWDN 引脚**：Windows powerSetting 有 STANDBY 时序（VIO→VANA→VDIG→MCLK→STANDBY 0→RESET 0→STANDBY 1→RESET 1），Linux 驱动 pwdn_gpio 被注释、DTS 只有 reset-gpios（TLMM 9）。若硬件存在独立 PWDN 引脚且默认拉低，sensor 可能仅 I²C 存活而不出 MIPI。检查 TLMM 引脚表/原理图线索，DTS 加 pwdn-gpios 并补驱动时序。
+2. **0x3f 语义确认**：对比后摄 s5k3l6xx 的 stream-on（0x0100 状态寄存器回读保持 0x01）；GC5025 0x3f 回读 0x00 需确认是 one-shot 命令寄存器还是写入被拒（可试写 0x3f=0x91 后延时 100ms 再读、或写 0x3f=0x01/0x00 对比）。
+3. **MIPI 输出使能/时序寄存器排查**：GC5025 可能还有独立 MIPI 输出使能位（page3 0x90-0x98 之外），对照 Windows bin 的 registerData 与 Linux 表的差异逐项验证（已有对比表，剩 0x90-0x98 已补齐）。
+4. **CSIPHY common-status 读取**：在 3ph csiphy_lanes_enable 后读 CSIPHY_CMN_CSI_COMMON_STATUS[n]，确认 PHY 是否检测到 clock lane HS 活动（区分 sensor 无输出 vs PHY 配置错误）。
+5. **尝试 432 MHz 组合反向验证**：DTB 432 + 驱动 432 + Windows 表（disable-doublereset）再测一次，排除“720MHz 配置导致 sensor PLL 未锁定”的可能。
+
+### 11.4 踩坑记录
+
+- rmmod/modprobe qcom_camss 后 sensor 的 media link 丢失（gc5025 显示 0 link，media-ctl 格式设置 ENOENT），需重启恢复；后续测试避免 rmmod camss，直接重启。
+- planck 不在 video 组时 /dev/media* 打开 EACCES（实际有 ACL user:planck:rw- 但 media-ctl 仍失败，加组后新 SSH 会话正常）。
+- 内核模块交叉编译：make O=build/kernel ... LOCALVERSION= M=drivers/media/i2c 输出实际落在源码目录 drivers/media/i2c/gc5025.ko（不是 O 目录）；vermagic 需与设备一致（LOCALVERSION= 空字符串避免 “+” 后缀，CONFIG_LOCALVERSION="-planck-dirty"）。
+- 修改 gc5025.c 注意：文件里有多个注释掉的 gc5025_global_regs 表，脚本替换必须用第三个匹配（真实定义），且反斜杠 n 转义在 python 脚本中易出错，建议直接用 edit 工具。
+- 设备重启：SSH 断线后等待约 1-2 分钟再重连。
