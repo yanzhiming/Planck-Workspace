@@ -1,0 +1,26 @@
+diff --git a/drivers/media/i2c/s5k3l6xx.c b/drivers/media/i2c/s5k3l6xx.c
+index fcbb14082..fe24e6773 100644
+--- a/drivers/media/i2c/s5k3l6xx.c
++++ b/drivers/media/i2c/s5k3l6xx.c
+@@ -1143,8 +1143,9 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
+ 	// Some derived from frame, some influencing frame.
+ 
+ 	// Exposure time (min: 2; max: frame length lines - 2; default: reset value)
++	// PLANCK: default 0x07cc (1996) for brighter image (was 0x03de=990, too dark)
+ 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
+-					    2, 3118, 1, 0x03de);
++					    2, 3118, 1, 0x07cc);
+ 
+ 	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
+ 					      0,
+@@ -1163,8 +1164,9 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
+ 		ctrls->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+ 
+ 	// Total gain: 32 <=> 1x
++	// PLANCK: default 0x100 (256 = 8x) for brighter image (was 0x20=1x, too dark)
+ 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
+-					0x20, 0x200, 1, 0x20);
++					0x20, 0x200, 1, 0x100);
+ 
+ 	// Digital gain range: 1.0x - 3.0x
+ 	ctrls->digital_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_DIGITAL_GAIN,

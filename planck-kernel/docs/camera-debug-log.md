@@ -510,3 +510,57 @@ STANDBY=0 -> STANDBY=1 -> RESET=0 -> RESET=1
 - 内核模块交叉编译：make O=build/kernel ... LOCALVERSION= M=drivers/media/i2c 输出实际落在源码目录 drivers/media/i2c/gc5025.ko（不是 O 目录）；vermagic 需与设备一致（LOCALVERSION= 空字符串避免 “+” 后缀，CONFIG_LOCALVERSION="-planck-dirty"）。
 - 修改 gc5025.c 注意：文件里有多个注释掉的 gc5025_global_regs 表，脚本替换必须用第三个匹配（真实定义），且反斜杠 n 转义在 python 脚本中易出错，建议直接用 edit 工具。
 - 设备重启：SSH 断线后等待约 1-2 分钟再重连。
+
+### 12. 后摄色彩亮度修复（2026-08-23）
+
+**问题**：后摄默认曝光下几乎全黑（RAW mean=1.5）；色彩通道疑似错误。
+
+#### 12.1 关键结论：VIDIOC_SUBDEV_S_FMT ioctl 号
+
+- 之前用 `0xc0705604`（_IOWR('V',4,112)）报 ENOTTY —— **号算错了**。
+- 6.18 内核 `struct v4l2_subdev_format` 实际布局（which u32 + pad u32 + v4l2_mbus_framefmt 48B + stream u32 + reserved[7] = **88 字节 0x58**）：
+  - `VIDIOC_SUBDEV_G_FMT = _IOWR('V', 4, 88) = 0xc0585604`
+  - `VIDIOC_SUBDEV_S_FMT = _IOWR('V', 5, 88) = 0xc0585605`
+- python 直接 fcntl.ioctl + bytearray(88) 打包 which=1(ACTIVE)/pad/format 即可设置 subdev 格式，media-ctl -V 报 EINVAL 是因为用户态解析失败（strace 未见 SET_FMT）。
+- 链路设置用 media-ctl -l 双引号转义：`media-ctl -l "\"msm_csiphy0\":1->\"msm_csid0\":0[1]"`。
+
+#### 12.2 决定性实验：传感器 test pattern 标定真实 Bayer 排列
+
+s5k3l6xx 驱动自带 test pattern 控件（test_pattern=1 Solid + red/green_red/blue/green_blue_pixel_value 各 0-1023）。分别设纯红/纯绿/纯蓝采集 RAW，按 (y&1,x&1) 四相位统计：
+
+| 测试色 | ph00 | ph01 | ph10 | ph11 |
+|--------|------|------|------|------|
+| 纯红   | 16   | **241** | 16  | 16  |
+| 纯绿   | **241** | 16 | 16 | **241** |
+| 纯蓝   | 16   | 16  | **241** | 16  |
+
+→ 真实排列：**GRBG**（ph00=G, ph01=R, ph10=B, ph11=G），即 **SGRBG8 (0x3002)**，与 Purism 驱动原始定义一致。
+
+**教训**：此前按“中心区域 G 通道均匀性”推断 BGGR 并 sed 改成 SBGGR8 是错误方向（场景内容非中性色，统计不可靠）；test pattern 直接标定才是权威方法。
+
+#### 12.3 亮度修复：驱动默认 exposure/gain
+
+- 原默认：exposure=0x03de(990)、analogue_gain=0x20(1x) → 默认 RAW mean≈1.5（几乎全黑）。
+- 修改 s5k3l6xx.c 控件默认值：
+  - `V4L2_CID_EXPOSURE` 默认 0x03de → **0x07cc (1996)**；
+  - `V4L2_CID_ANALOGUE_GAIN` 默认 0x20 → **0x100 (256=8x)**。
+- stream-on 时 `v4l2_ctrl_handler_setup` 会把控件默认值写入 sensor，无需在 streamregs 加寄存器。
+- 验证：默认采集 mean=45.45 / center=70.7 / max=255（正常）。
+
+#### 12.4 部署与验证命令
+
+```bash
+# 设链路 + 全部 pad 格式（SGRBG8 0x3002）
+media-ctl -d /dev/media0 -l "\"msm_csiphy0\":1->\"msm_csid0\":0[1]"
+media-ctl -d /dev/media0 -l "\"msm_csid0\":1->\"msm_vfe0_rdi0\":0[1]"
+# python /tmp/setfmt-all.py：subdev19(pad0), subdev0(pad0,1), subdev4(pad0,1), subdev7(pad0,1) 全部 2104x1560 code=0x3002
+# 采集
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=2104,height=1560,pixelformat=GRBG
+v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=1 --stream-to=rear.raw
+# 默认控件（应显示 exposure=1996, analogue_gain=256）
+v4l2-ctl -d /dev/v4l-subdev19 --get-ctrl exposure,analogue_gain
+```
+
+#### 12.5 待办
+
+- 白平衡：驱动无红/蓝增益独立控件（red/blue_pixel_value 是 test pattern 专用，不影响真实图像）；如需白平衡需在用户态做（当前中心 R/G=0.5, B/G=0.91 偏青，受场景影响，需实测确认）。
