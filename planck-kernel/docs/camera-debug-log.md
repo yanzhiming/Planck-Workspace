@@ -564,3 +564,31 @@ v4l2-ctl -d /dev/v4l-subdev19 --get-ctrl exposure,analogue_gain
 #### 12.5 待办
 
 - 白平衡：驱动无红/蓝增益独立控件（red/blue_pixel_value 是 test pattern 专用，不影响真实图像）；如需白平衡需在用户态做（当前中心 R/G=0.5, B/G=0.91 偏青，受场景影响，需实测确认）。
+
+### 13. GNOME 相机(gnome-snapshot)找不到摄像头修复(2026-08-23)
+
+**现象**:gnome-snapshot 打开后提示"未找到摄像头"。
+
+#### 13.1 根因链
+
+1. **缺 libcamera-ipa 包**(snapshot 通过 gstreamer1.0-libcamera 用 libcamera 访问摄像头;software ISP 需要 IPA 模块做 debayer):
+   - `apt install libcamera-ipa libcamera-tools`(libcamera-tools 提供 cam 命令行工具)。
+2. **/dev/dma_heap/* 权限 root-only**(默认 udev 规则没有):libcamera DmaBufAllocator 打不开 provider → software ISP 禁用 → 只有 RAW 输出无法协商格式 → "not-negotiated"。
+   - 修复:创建 `/etc/udev/rules.d/60-libcamera-dma-heap.rules`,并 `usermod -aG video planck`。
+3. **CMA heap 只有 48MB**(CONFIG_CMA_SIZE_MBYTES=32 实际 48MB),后摄全分辨率 4204x3120 ABGR8888 一帧 52MB → 分配失败:
+   - libcamera DmaBufAllocator 硬编码 provider 顺序:linux,cma → **reserved(CMA)** → system → udmabuf,选第一个可打开的;
+   - 对策:**把 reserved/default_cma_region 保持 root-only(0600)**,libcamera 打开失败自动 fallback 到 **system heap**(无大小限制)。实测后摄 cam 捕获成功 52465920 字节/帧。
+
+#### 13.2 验证
+
+```bash
+cam --list   # 两个摄像头:1 front (gc5025), 2 back (s5k3l6xx)
+cam -c 2 --capture=1 --file=/tmp/rear.raw   # 后摄出帧成功
+gst-launch-1.0 libcamerasrc camera-name="/base/soc@0/cci@ac4a000/i2c-bus@0/rear-camera@10" ! video/x-raw,width=1280,height=960 ! fakesink
+```
+
+#### 13.3 注意
+
+- 前摄 gc5025 无帧(保持现状),snapshot 默认可能选中前摄(黑屏),需在界面切换到 "Internal back camera"。
+- 摄像头列表顺序:gc5025 先于 s5k3l6xx,由 media graph 顺序决定。
+- 重启后 udev 规则使 system heap 0660/video 组(planck 已在 video 组),reserved 保持 0600。
