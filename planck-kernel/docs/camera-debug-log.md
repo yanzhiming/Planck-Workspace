@@ -663,3 +663,100 @@ algorithms:
   - 对 s5k3l6xx 仅删除了 MCLK 频率检查(`goto err_me`);
   - 明确表示 "poor image quality, no plan to extract downstream registers configuration"——**对方也没有画质/对焦方案**。
 - **待办**:自动对焦(focus-scan.py 已写:VCM 扫描 + Tenengrad 对比度,未部署测试)、画质微调(色彩校准、gamma)。
+
+
+## 15. 前摄盲测重大修正(2026-08-23)
+
+### 15.1 两个关键错误修正
+
+1. **cam 相机编号**:`cam --list` 显示 camera 1 = **前摄**(gc5025),camera 2 = **后摄**(s5k3l6xx)。
+   此前所有盲测脚本用 `cam -c 2` 实际触发的是**后摄**!PLANCK 3PH STATUS 打印的是后摄 PHY 状态,
+   前摄 STATUS 从未被真正观测过。**前摄必须用 `cam -c 1`**。
+
+2. **libgpiod v2 语法**:设备 gpioset 是 v2.2.1,需要 `gpioset -c <chip> <line>=<value>`。
+   此前所有盲测用 `gpioset gpiochip1 $g=1`(v1 语法)全部失败(`invalid line value`),
+   错误被 `2>/dev/null` 吞掉,盲测从未真正拉高任何引脚。**此前"全无 HIT"结论作废**。
+
+### 15.2 正确盲测结果(2026-08-23,blind7:cam -c 1 + gpioset -c)
+
+- TLMM 6-150(未占用引脚)+ PMIC 0-25(未占用):逐个拉高,**全部无 HIT**(STATUS2 始终为 0,无帧)。
+- 保留引脚 0-3、81-84 无法用 gpioset 操作(gpio-reserved-ranges,DTS 第 1120 行)。
+- **尝试修改 DTS 删除 reserved-ranges 会导致系统无法启动**(两个系统都验证失败),
+  这些引脚被 UEFI/固件占用,禁止解除保留。
+
+### 15.3 PHY STATUS 位含义(3ph 1.0)
+
+- 前摄流式基线:STATUS0=0x00000004(bit2 = PHY PLL 锁定/已配置),STATUS2=0x00000000。
+- 后摄正常出帧:STATUS0=0x00000004 + STATUS2=0x00000080(bit7 = sensor MIPI 数据活动)。
+- **判定标准:前摄 STATUS2 bit7 = 0 → sensor 无 MIPI 输出**。
+
+### 15.4 电源/MCLK 已确认正常(2026-08-23)
+
+- cam1_avdd_2v8(gpio62)、cam1_dvdd_1v2(gpio60)use_count=1(已使能)。
+- cam_cc_mclk1_clk:24MHz,enable_count 流式中 234→235(已使能)。
+- gpio14 = cam_mclk(前摄 MCLK1),gpio9 = reset,均正确配置。
+- 排除项:寄存器表与 Allwinner/RK3588 一致、CSID gen2/CSIPHY 3ph 配置正确、
+  DSDT/PEP/AOP 固件电源由固件控制(无 Linux PEP 驱动)。
+
+
+## 15. 前摄盲测重大修正(2026-08-23)
+
+### 15.1 两个关键错误修正
+
+1. cam 相机编号:cam --list 显示 camera 1 = 前摄(gc5025),camera 2 = 后摄(s5k3l6xx)。
+   此前所有盲测脚本用 cam -c 2 实际触发的是后摄!PLANCK 3PH STATUS 打印的是后摄 PHY 状态,
+   前摄 STATUS 从未被真正观测过。前摄必须用 cam -c 1。
+
+2. libgpiod v2 语法:设备 gpioset 是 v2.2.1,需要 gpioset -c <chip> <line>=<value>。
+   此前所有盲测用 gpioset gpiochip1 $g=1(v1 语法)全部失败(invalid line value),
+   错误被 2>/dev/null 吞掉,盲测从未真正拉高任何引脚。此前全无 HIT 结论作废。
+
+### 15.2 正确盲测结果(2026-08-23,blind7:cam -c 1 + gpioset -c)
+
+- TLMM 6-150(未占用引脚)+ PMIC 0-25(未占用):逐个拉高,全部无 HIT(STATUS2 始终为 0,无帧)。
+- 保留引脚 0-3、81-84 无法用 gpioset 操作(gpio-reserved-ranges,DTS 第 1120 行)。
+- 尝试修改 DTS 删除 reserved-ranges 会导致系统无法启动(两个系统都验证失败),
+  这些引脚被 UEFI/固件占用,禁止解除保留。
+
+### 15.3 PHY STATUS 位含义(3ph 1.0)
+
+- 前摄流式基线:STATUS0=0x00000004(bit2 = PHY PLL 锁定/已配置),STATUS2=0x00000000。
+- 后摄正常出帧:STATUS0=0x00000004 + STATUS2=0x00000080(bit7 = sensor MIPI 数据活动)。
+- 判定标准:前摄 STATUS2 bit7 = 0 → sensor 无 MIPI 输出。
+
+### 15.4 电源/MCLK 已确认正常(2026-08-23)
+
+- cam1_avdd_2v8(gpio62)、cam1_dvdd_1v2(gpio60)use_count=1(已使能)。
+- cam_cc_mclk1_clk:24MHz,enable_count 流式中 234→235(已使能)。
+- gpio14 = cam_mclk(前摄 MCLK1),gpio9 = reset,均正确配置。
+- 排除项:寄存器表与 Allwinner/RK3588 一致、CSID gen2/CSIPHY 3ph 配置正确、
+  DSDT/PEP/AOP 固件电源由固件控制(无 Linux PEP 驱动)。
+
+## 16. 前摄 GC5025 修复成功(2026-08-24)
+
+### 16.1 根因
+
+gc5025_global_regs 中 0xb0 寄存器值错误:0x4d → 0x58。
+Allwinner/RK3588 驱动均为 {0xb0, 0x58}(注释 "96 20160527"),GC5025 的 0xb0 是
+MIPI 输出使能/时序关键寄存器。0x4d 导致 sensor 进入 streaming(0x3f=0x91)但不输出 MIPI。
+
+### 16.2 修复
+
+- 驱动:gc5025.c 中 {0xb0, 0x4d} → {0xb0, 0x58}
+- 提交:c36f46321 fix(camera): gc5025 0xb0=0x58 (MIPI output enable)
+- 模块部署:匹配设备内核(6.18.2-planck-00002-g6d629543f846)的 gc5025.ko,
+  vermagic 精确匹配(本地编译 + 二进制删 + 字符)
+
+### 16.3 验证结果
+
+- 连续 3 次 cam -c 1 全部出帧:bytesused=52465920,文件 size=52465920
+- PHY:STATUS0=0x4 STATUS2=0x80(MIPI 数据活动正常)
+- 帧内容非零,像素值有梯度(B 通道 50-59 分布),为真实图像数据
+
+### 16.4 关键教训(前摄调试)
+
+1. cam 相机编号:cam -c 1 = 前摄 gc5025,cam -c 2 = 后摄 s5k3l6xx!
+   (此前所有用 cam -c 2 的盲测实际测的是后摄,结论作废)
+2. libgpiod v2 语法:gpioset 需 -c 选项,且默认挂起保持输出(需 -p 0 或后台运行)
+3. gpio-reserved-ranges 不可解除:0-3/81-84 是 UEFI 必需,删除会导致无法启动
+4. 0xb0=0x58 是关键:与 Allwinner/RK3588 对照发现
