@@ -592,3 +592,74 @@ gst-launch-1.0 libcamerasrc camera-name="/base/soc@0/cci@ac4a000/i2c-bus@0/rear-
 - 前摄 gc5025 无帧(保持现状),snapshot 默认可能选中前摄(黑屏),需在界面切换到 "Internal back camera"。
 - 摄像头列表顺序:gc5025 先于 s5k3l6xx,由 media graph 顺序决定。
 - 重启后 udev 规则使 system heap 0660/video 组(planck 已在 video 组),reserved 保持 0600。
+
+### 14. GNOME 相机完整修复与对焦现状(2026-08-23 续)
+
+#### 14.1 snapshot 走 PipeWire portal,需要 libspa-0.2-libcamera
+
+- gnome-snapshot 48 通过 **xdg-desktop-portal Camera 接口**(OpenPipeWireRemote)→ PipeWire → libcamera SPA 插件访问摄像头,**不是 gstreamer libcamerasrc**。
+- 除 libcamera-ipa/libcamera-tools 外,还需安装 **libspa-0.2-libcamera**(PipeWire 的 libcamera 插件,apt 安装),否则 snapshot 报"未找到摄像头"。
+- 诊断方法:snapshot 日志中 `Calling method org.freedesktop.portal.Camera:OpenPipeWireRemote` 表明走 portal。
+
+#### 14.2 wireplumber 占用 /dev/media0 导致 libcamera 枚举失败
+
+- 现象:pipewire 日志 `Failed to setup link 'msm_csiphy0'[1] -> 'msm_csid0'[0]: 设备或资源忙`,`spa.libcamera: unknown camera id`,pw 摄像头节点为 0。
+- 原因:wireplumber(session manager)持有 /dev/media0 未释放,同进程 libcamera 枚举 setup link 冲突。
+- 修复:`systemctl --user restart wireplumber` 后节点恢复(2 个)。重启顺序:wireplumber → pipewire。
+
+#### 14.3 pipewire.service RestrictNamespaces=yes 阻止 IPA 隔离
+
+- 替换/重编 ipa_soft_simple.so 后签名无效(无 .sign),libcamera 0.4 对未签名模块**强制隔离模式**(unshare user/net namespace)。
+- pipewire.service 默认 `RestrictNamespaces=yes` → unshare EPERM → `IPA init failed` → software ISP 禁用。
+- 修复:创建 `~/.config/systemd/user/pipewire.service.d/override.conf`:
+  ```
+  [Service]
+  RestrictNamespaces=no
+  ```
+- 注意:gst 直连 libcamerasrc(普通会话)不受影响,只有 pipewire 服务受限。
+
+#### 14.4 重编 ipa_soft_simple.so(gamma 1.0 + AWB 增益受限)
+
+- **背景**:libcamera 0.4 软件 ISP 的 debayer 依赖 Lut(gamma 表)和 Awb(gains)两个算法——**缺任何一个,对应表全零 → 输出全黑帧**(yaml 删算法会黑屏)。
+- **雾蒙蒙**:Lut 硬编码 gamma=0.5(sqrt 提亮压对比度)→ 重编改为 **gamma=1.0**(线性)。
+- **蓝红错乱**:未校准 AWB 强制场景中性化(R 增益拉到 1.7x+)→ 重编 AWB **增益 clamp 到 0.9~1.35**。
+- 编译(设备上,Debian 源码):
+  ```bash
+  apt-get source libcamera   # 需 deb-src 源(deb822 格式 .sources 文件)
+  cd libcamera-0.4.0
+  # 修改 src/ipa/simple/algorithms/{lut.cpp,awb.cpp}
+  meson setup build -Ddocumentation=disabled -Dpipelines=simple -Dipas=simple \
+        -Dv4l2=false -Dgstreamer=disabled -Dpycamera=disabled -Dlc-compliance=disabled \
+        -Dqcam=disabled -Dandroid=disabled
+  ninja -C build src/ipa/simple/ipa_soft_simple.so
+  sudo cp build/src/ipa/simple/ipa_soft_simple.so /usr/lib/aarch64-linux-gnu/libcamera/
+  ```
+- **签名**:原 .so 有 .sign(有效签名→非隔离);重编后无签名→隔离模式(见 14.3)。备份原 .so 为 .bak。
+
+#### 14.5 最终 yaml(BL + Awb + Lut,禁 Agc)
+
+```yaml
+# /usr/share/libcamera/ipa/simple/s5k3l6xx.yaml
+algorithms:
+  - BlackLevel:
+  - Awb:     # 必须保留:初始化 gains=1.0(patched .so 内 clamp,不产生色偏)
+  - Lut:     # 必须保留:生成 gamma 表(patched .so 内 gamma=1.0)
+...
+```
+- **Agc 必须禁用**(未校准 AGC 收敛到暗增益 + 逐帧 ±10% 导致闪烁)。
+
+#### 14.6 画面表现(已验证)
+
+- 帧 2+ 稳定输出 B=81 G=108 R=103(与传感器 RAW 比例一致,颜色自然)。
+- 不闪烁、不雾、无蓝红错乱。帧 1 偶有过渡黑帧(正常)。
+
+#### 14.7 对焦(未完成,搁置)
+
+- 后摄带 VCM(cn3927e 驱动,focus_absolute 0-1023),手动 `v4l2-ctl -d /dev/v4l-subdev20 --set-ctrl focus_absolute=512` 近距清晰,**硬件工作正常**。
+- libcamera lens 集成失败:日志 `'cn3927e 16-000c': Failed to open V4L2 device '': No such file or directory` → lens disabled。
+  - media topology 确认:cn3927e 有 INTERFACE_LINK 和 ANCILLARY_LINK,实体/接口/udev 全部正常;
+  - 根因未定位(疑似 libcamera udev 枚举器关联时序),导致 CameraLens 无法打开 subdev。
+- **参考项目** [linux-gaokun](https://github.com/right-0903/linux-gaokun)(MateBook E Go,同为 s5k3l6xx 后摄):
+  - 对 s5k3l6xx 仅删除了 MCLK 频率检查(`goto err_me`);
+  - 明确表示 "poor image quality, no plan to extract downstream registers configuration"——**对方也没有画质/对焦方案**。
+- **待办**:自动对焦(focus-scan.py 已写:VCM 扫描 + Tenengrad 对比度,未部署测试)、画质微调(色彩校准、gamma)。
