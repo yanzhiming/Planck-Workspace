@@ -156,4 +156,4 @@ console 活动;建议交流电源供电。完整内核日志仍写入 journal,�
 完整步骤见仓库 README(编译环境、工具链、sysroot)与 docs/ 目录(构建流程、
 内部 UFS 启动测试、故障排查记录)。
 
-项目地址:https://cnb.cool/yanzhiming/Planck-Workspace
+项目地址:https://cnb.cool/yanzhiming/planck/Planck-Workspace

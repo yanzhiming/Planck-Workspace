@@ -57,6 +57,6 @@ whenToUse: 涉及 .cnb.yml、scripts/ci/build-full.sh、upload-attachments.sh、
 
 ## 常用验证命令
 
-- 查 Release 附件:curl -s -H "Authorization: Bearer $T" https://api.cnb.cool/yanzhiming/Planck-Workspace/-/releases/tags/v0.1.0 | python3 -m json.tool(assets 应=6,关注 id 是否变化)。
+- 查 Release 附件:curl -s -H "Authorization: Bearer $T" https://api.cnb.cool/yanzhiming/planck/Planck-Workspace/-/releases/tags/v0.1.0 | python3 -m json.tool(assets 应=6,关注 id 是否变化)。
 - 删除 tag 被 hook 拒绝时先删 Release;git 令牌删 Release 403 时提示用户网页删。
 - 构建失败先看日志尾部:[3/6] rootfs 失败看 debootstrap.log tail;[7/7] 看 uploaded: vs 报错;沙箱能力看 [0/6] sandbox-probe 输出。
