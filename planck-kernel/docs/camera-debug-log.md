@@ -760,3 +760,46 @@ MIPI 输出使能/时序关键寄存器。0x4d 导致 sensor 进入 streaming(0x
 2. libgpiod v2 语法:gpioset 需 -c 选项,且默认挂起保持输出(需 -p 0 或后台运行)
 3. gpio-reserved-ranges 不可解除:0-3/81-84 是 UEFI 必需,删除会导致无法启动
 4. 0xb0=0x58 是关键:与 Allwinner/RK3588 对照发现
+
+## 17. GNOME 相机:前摄无画面 + 后摄红蓝(2026-08-24)
+
+### 17.1 现象
+
+- cam -c 1 前摄稳定出帧(0xb0 修复后),但 GNOME Snapshot 中前摄无画面。
+- 后摄颜色红蓝错乱。
+
+### 17.2 根因:libcamera simple pipeline 的 csid 路由冲突
+
+- cam --list / wireplumber 枚举两个相机正常(内置前/后摄像头节点都在)。
+- 但 libcamera 枚举时报:
+  Failed to setup link 'msm_csiphy1'[1] -> 'msm_csid0'[0]: Device or resource busy
+- libcamera simple pipeline 用 BFS 从 sensor 找最短路径到 capture 节点:
+  gc5025 -> csiphy1 -> csid0(第一个)-> vfe0_rdi0。
+- 后摄 s5k3l6xx 也用 csid0(csiphy0 -> csid0),两个相机争抢 csid0,
+  simple pipeline 的 setupLinks 会互相禁用对方链路,导致:
+  - 前摄打开时禁用后摄链路 -> 后摄红蓝/无画面
+  - 后摄占用 csid0 时前摄无法建立链路 -> 前摄无画面
+
+### 17.3 修复:camss 驱动跳过 csiphy1->csid0 媒体链接
+
+camss.c camss_link_entities():在 csiphy->csid 全连接循环中,
+跳过 csiphy1 -> csid0(仅 Planck),强制前摄走 csid1:
+
+    if (i == 1 && j == 0)
+            continue;
+
+- 提交:b8935cef2 fix(camera): camss skip csiphy1-csid0 link, route front cam to csid1
+- 补丁:patches/0005-arm64-qcom-planck-camss-csid1-front-camera.patch
+
+### 17.4 相关修复与补丁
+
+- gc5025 0xb0=0x58(MIPI 输出使能):提交 c36f46321,
+  补丁 patches/0004-arm64-qcom-planck-gc5025-b0-mipi-fix.patch
+- 部署:qcom-camss.ko 需重编并替换(vermagic 匹配 + 删除尾部 + 字符)
+
+### 17.5 部署步骤(camss 模块)
+
+1. 本地编译:make -C src O=../build/kernel ARCH=arm64 ... modules
+2. 二进制删除 vermagic 尾部 + 字符(本地 git dirty 导致)
+3. 设备:rmmod qcom_camss -> 替换 /lib/modules/.../qcom-camss.ko -> modprobe
+4. 重启 wireplumber:systemctl --user restart wireplumber

@@ -1,0 +1,318 @@
+diff --git a/drivers/media/i2c/gc5025.c b/drivers/media/i2c/gc5025.c
+index d65850134..2aa65632d 100644
+--- a/drivers/media/i2c/gc5025.c
++++ b/drivers/media/i2c/gc5025.c
+@@ -37,7 +37,7 @@
+ #define GC5025_LANES			2
+ #define GC5025_BITS_PER_SAMPLE		10
+ /* Windows original firmware: DDR link clock 720 MHz (1.44 Gbit/s/lane) */
+-#define GC5025_LINK_FREQ_MHZ		720000000
++#define GC5025_LINK_FREQ_MHZ		328000000
+ /* pixel rate = link frequency * 2 * lanes / BITS_PER_SAMPLE */
+ #define GC5025_PIXEL_RATE		(GC5025_LINK_FREQ_MHZ * 2ULL * 2 / 10)
+ #define GC5025_XVCLK_FREQ		24000000
+@@ -138,6 +138,20 @@ struct gc5025 {
+  * Xclk 24Mhz
+  */
+ static const struct regval gc5025_2592x1944_regs[] = {
++	/* Allwinner qsxga mode table: MIPI output config (page0) + p3 timing */
++	{0x90, 0x01},
++	{0x91, 0x00},
++	{0x92, 0x02},
++	{0x93, 0x00},
++	{0x94, 0x03},
++	{0x95, 0x07},
++	{0x96, 0x98},
++	{0x97, 0x0a},
++	{0x98, 0x20},
++	{0xfe, 0x03},
++	{0x12, 0xa8},
++	{0x13, 0x0c},
++	{0xfe, 0x00},
+ 	{REG_NULL, 0x00},
+ };
+ 
+@@ -393,7 +407,6 @@ static const struct regval gc5025_2592x1944_regs[] = {
+ // };
+ 
+ static const struct regval gc5025_global_regs[] = {
+-	/* SYS */
+ 	{0xfe, 0x00},
+ 	{0xfe, 0x00},
+ 	{0xfe, 0x00},
+@@ -407,8 +420,6 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0xfc, 0x2e},
+ 	{0xfe, 0x00},
+ 	{0x88, 0x03},
+-
+-	/* Cisctl & Analog */
+ 	{0x03, 0x07},
+ 	{0x04, 0x08},
+ 	{0x05, 0x02},
+@@ -423,64 +434,61 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0x17, 0xc0},
+ 	{0x18, 0x02},
+ 	{0x19, 0x17},
+-	{0x1a, 0x0a},
+-	{0x1c, 0x1c},
+-	{0x1d, 0x13},
+-	{0x1e, 0xa0},
++	{0x1a, 0x1a},
++	{0x1e, 0x90},
+ 	{0x1f, 0xb0},
+-	{0x20, 0x22},
+-	{0x21, 0x22},
+-	{0x26, 0x22},
++	{0x20, 0x2b},
++	{0x21, 0x2b},
+ 	{0x25, 0xc1},
++	{0x26, 0x2b},
+ 	{0x27, 0x64},
+ 	{0x28, 0x00},
+-	{0x29, 0x44},
++	{0x29, 0x3f},
+ 	{0x2b, 0x80},
+-	{0x2f, 0x4a},
+ 	{0x30, 0x11},
+ 	{0x31, 0x20},
+-	{0x32, 0xc0},
++	{0x32, 0xa0},
+ 	{0x33, 0x00},
+-	{0x34, 0x60},
+-	{0x38, 0x02},
+-	{0x39, 0x00},
++	{0x34, 0x55},
+ 	{0x3a, 0x00},
+ 	{0x3b, 0x00},
+-	{0x3c, 0x02},
+-	{0x3d, 0x02},
+-	{0x81, 0x50},
++	{0x81, 0x60},
+ 	{0xcb, 0x02},
+-	{0xcd, 0x4d},
++	{0xcd, 0x2d},
+ 	{0xcf, 0x50},
+ 	{0xd0, 0xb3},
+-	{0xd1, 0x19},
+-	{0xd3, 0xcc},
++	{0xd1, 0x18},
+ 	{0xd9, 0xaa},
+ 	{0xdc, 0x03},
+-	{0xdd, 0xc8},
++	{0xdd, 0xaa},
+ 	{0xe0, 0x00},
+-	{0xe1, 0x1c},
++	{0xe1, 0x0a},
+ 	{0xe3, 0x2a},
+-	{0xe4, 0xc0},
+-	{0xe5, 0x06},
++	{0xe4, 0xa0},
+ 	{0xe6, 0x10},
+-	{0xe7, 0xc3},
++	{0xe7, 0xc2},
+ 	{0xfe, 0x10},
+ 	{0xfe, 0x00},
+ 	{0xfe, 0x10},
+ 	{0xfe, 0x00},
++	{0x1c, 0x2c},
++	{0x2f, 0x4d},
++	{0x38, 0x04},
++	{0x39, 0x02},
++	{0x3d, 0x0f},
++	{0xd3, 0xc4},
++	{0x43, 0x08},
++	{0x1d, 0x00},
+ 	{0x80, 0x10},
+ 	{0x89, 0x03},
+-	{0x8b, 0x39},
+ 	{0xfe, 0x01},
+-	{0x88, 0x00},
++	{0x88, 0xf7},
+ 	{0x8a, 0x03},
+ 	{0x8e, 0xc7},
+ 	{0xfe, 0x00},
+ 	{0x40, 0x22},
+ 	{0x41, 0x28},
+ 	{0x42, 0x04},
+-	{0x43, 0x03},
+ 	{0x4e, 0x0f},
+ 	{0x4f, 0xf0},
+ 	{0x67, 0x0c},
+@@ -488,24 +496,19 @@ static const struct regval gc5025_global_regs[] = {
+ 	{0xaf, 0x04},
+ 	{0x60, 0x00},
+ 	{0x61, 0x80},
+-	{0xb0, 0x4d},
++	{0xb0, 0x58},
+ 	{0xb1, 0x01},
+ 	{0xb2, 0x00},
+ 	{0xb6, 0x00},
+ 	{0x91, 0x00},
+ 	{0x92, 0x02},
+-	{0x93, 0x00},
+ 	{0x94, 0x03},
+-	{0x95, 0x07},
+-	{0x96, 0x98},
+-	{0x97, 0x0a},
+-	{0x98, 0x20},
++	{0xfe, 0x00},
++	{0x3f, 0x91},
+ 	{0xfe, 0x03},
+-	{0x02, 0x05},
++	{0x02, 0x03},
+ 	{0x03, 0x8e},
+ 	{0x06, 0x80},
+-	{0x12, 0xa8},
+-	{0x13, 0x0c},
+ 	{0x15, 0x00},
+ 	{0x16, 0x09},
+ 	{0x18, 0x0a},
+@@ -780,47 +783,111 @@ static int __gc5025_start_stream(struct gc5025 *gc5025)
+ {
+ 	int ret;
+ 
++	/* Planck: power_on may not be called by the pipeline; make sure MCLK is on */
++	ret = clk_prepare_enable(gc5025->xvclk);
++	if (ret < 0)
++		dev_err(&gc5025->client->dev, "PLANCK xvclk enable failed ret=%d\n", ret);
++	dev_info(&gc5025->client->dev, "PLANCK xvclk rate=%lu\n",
++		 clk_get_rate(gc5025->xvclk));
++
+ 	ret = gc5025_write_array(gc5025->client, gc5025_global_regs);
+ 	if (ret)
+ 		return ret;
+ 
+-	// if (gc5025->DR_State) {
+-	// 	ret = gc5025_write_array(gc5025->client,
+-	// 		gc5025_doublereset_reg);
+-	// } else {
+-	// 	ret = gc5025_write_array(gc5025->client,
+-	// 		gc5025_disable_doublereset_reg);
+-	// }
+-	// if (ret)
+-	// 	return ret;
+-	/* In case these controls are set before streaming */
+-	mutex_unlock(&gc5025->mutex);
+-	ret = v4l2_ctrl_handler_setup(&gc5025->ctrl_handler);
+-	mutex_lock(&gc5025->mutex);
++	if (gc5025->DR_State) {
++		ret = gc5025_write_array(gc5025->client,
++			gc5025_doublereset_reg);
++	} else {
++		ret = gc5025_write_array(gc5025->client,
++			gc5025_disable_doublereset_reg);
++	}
++	if (ret)
++		return ret;
++	/* Allwinner: mode table after default regs */
++	ret = gc5025_write_array(gc5025->client, gc5025_2592x1944_regs);
+ 	if (ret)
+ 		return ret;
++	/* Planck minimal: no ctrl setup between table and stream-on */
+ 	ret = gc5025_write_reg(gc5025->client,
+ 		GC5025_REG_SET_PAGE,
+ 		GC5025_SET_PAGE_ONE);
+ 	ret |= gc5025_write_reg(gc5025->client,
+ 		GC5025_REG_CTRL_MODE,
+ 		GC5025_MODE_STREAMING);
++	msleep(100);
+ 
+-	/* Planck debug: read back key registers after stream-on */
++	/* Planck debug: read back all init-table registers after stream-on */
+ 	{
+-		u8 dbg = 0;
+-		gc5025_read_reg(gc5025->client, 0x3f, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x3f=0x%02x\n", dbg);
+-		gc5025_read_reg(gc5025->client, 0x95, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x95=0x%02x\n", dbg);
+-		gc5025_read_reg(gc5025->client, 0x96, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x96=0x%02x\n", dbg);
+-		gc5025_read_reg(gc5025->client, 0x97, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x97=0x%02x\n", dbg);
+-		gc5025_read_reg(gc5025->client, 0x98, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x98=0x%02x\n", dbg);
+-		gc5025_read_reg(gc5025->client, 0x26, &dbg);
+-		dev_info(&gc5025->client->dev, "PLANCK stream-on: reg 0x26=0x%02x\n", dbg);
++		int i;
++		u8 cur_page = 0xff;
++
++		for (i = 0; gc5025_global_regs[i].addr != REG_NULL; i++) {
++			u8 dbg = 0;
++			u8 addr = gc5025_global_regs[i].addr;
++			u8 want = gc5025_global_regs[i].val;
++
++			if (addr == 0xfe) {	/* page switch: replay it */
++				gc5025_write_reg(gc5025->client, 0xfe, want);
++				cur_page = want;
++				continue;
++			}
++			gc5025_read_reg(gc5025->client, addr, &dbg);
++			if (dbg != want)
++				dev_info(&gc5025->client->dev,
++					 "PLANCK page 0x%02x reg 0x%02x wrote 0x%02x read 0x%02x MISMATCH\n",
++					 cur_page, addr, want, dbg);
++		}
++		dev_info(&gc5025->client->dev, "PLANCK init-table readback done\n");
++	}
++
++	/* Planck debug: 0x3f semantics - write different values and read back */
++	{
++		u8 v = 0;
++
++		gc5025_write_reg(gc5025->client, 0xfe, 0x00);
++		gc5025_write_reg(gc5025->client, 0x3f, 0x01);	/* soft standby */
++		gc5025_read_reg(gc5025->client, 0x3f, &v);
++		dev_info(&gc5025->client->dev, "PLANCK 0x3f after write 0x01: read 0x%02x\n", v);
++
++		gc5025_write_reg(gc5025->client, 0x3f, 0x91);	/* streaming */
++		mdelay(20);
++		gc5025_read_reg(gc5025->client, 0x3f, &v);
++		dev_info(&gc5025->client->dev, "PLANCK 0x3f after write 0x91 +20ms: read 0x%02x\n", v);
++
++		gc5025_write_reg(gc5025->client, 0x3f, 0x00);
++		gc5025_read_reg(gc5025->client, 0x3f, &v);
++		dev_info(&gc5025->client->dev, "PLANCK 0x3f after write 0x00: read 0x%02x\n", v);
++
++		gc5025_write_reg(gc5025->client, 0x3f, 0x91);	/* restore streaming */
++	}
++
++	/* Planck debug: dump readable registers (OTP/status/modem info) */
++	{
++		int a;
++		u8 v;
++
++		gc5025_write_reg(gc5025->client, 0xfe, 0x00);
++		for (a = 0; a < 0x100; a++) {
++			if (a == 0xfe)
++				continue;
++			gc5025_read_reg(gc5025->client, a, &v);
++			if (v != 0xff && v != 0x00)
++				dev_info(&gc5025->client->dev, "PLANCK dump p0 0x%02x = 0x%02x\n", a, v);
++		}
++		gc5025_write_reg(gc5025->client, 0xfe, 0x01);
++		for (a = 0; a < 0x100; a++) {
++			gc5025_read_reg(gc5025->client, a, &v);
++			if (v != 0xff && v != 0x00)
++				dev_info(&gc5025->client->dev, "PLANCK dump p1 0x%02x = 0x%02x\n", a, v);
++		}
++		gc5025_write_reg(gc5025->client, 0xfe, 0x03);
++		for (a = 0; a < 0x40; a++) {
++			gc5025_read_reg(gc5025->client, a, &v);
++			if (v != 0xff && v != 0x00)
++				dev_info(&gc5025->client->dev, "PLANCK dump p3 0x%02x = 0x%02x\n", a, v);
++		}
++		gc5025_write_reg(gc5025->client, 0xfe, 0x00);
++		dev_info(&gc5025->client->dev, "PLANCK reg dump done\n");
+ 	}
+ 
+ 	return ret;
+@@ -954,6 +1021,9 @@ static int __gc5025_power_on(struct gc5025 *gc5025)
+ 		goto disable_regulator;
+ 	}
+ 
++	dev_info(dev, "PLANCK power_on xvclk rate=%lu\n",
++		 clk_get_rate(gc5025->xvclk));
++
+ 	usleep_range(1000, 1100);
+ 	if (!IS_ERR(gc5025->reset_gpio))
+ 		gpiod_set_value_cansleep(gc5025->reset_gpio, 0);

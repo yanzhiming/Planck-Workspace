@@ -1,0 +1,18 @@
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 2fbcd0e34..304824413 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -3764,6 +3764,13 @@ static int camss_link_entities(struct camss *camss)
+ 
+ 	for (i = 0; i < camss->res->csiphy_num; i++) {
+ 		for (j = 0; j < camss->res->csid_num; j++) {
++			/*
++			 * Planck: skip csiphy1 -> csid0 link so libcamera simple
++			 * pipeline BFS routes front camera (gc5025, on csiphy1)
++			 * to csid1, leaving csid0 for the rear camera (s5k3l6xx).
++			 */
++			if (i == 1 && j == 0)
++				continue;
+ 			ret = media_create_pad_link(&camss->csiphy[i].subdev.entity,
+ 						    MSM_CSIPHY_PAD_SRC,
+ 						    &camss->csid[j].subdev.entity,
