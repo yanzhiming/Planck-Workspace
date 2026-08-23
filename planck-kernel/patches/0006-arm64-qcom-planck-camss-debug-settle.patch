@@ -1,0 +1,98 @@
+diff --git a/drivers/media/platform/qcom/camss/camss-csid-4-7.c b/drivers/media/platform/qcom/camss/camss-csid-4-7.c
+index 0efca61a8..8b9689f74 100644
+--- a/drivers/media/platform/qcom/camss/camss-csid-4-7.c
++++ b/drivers/media/platform/qcom/camss/camss-csid-4-7.c
+@@ -130,6 +130,10 @@ static void csid_configure_stream(struct csid_device *csid, u8 enable)
+ 
+ 		writel_relaxed(val, csid->base + CAMSS_CSID_CID_n_CFG(cid));
+ 
++		dev_info(csid->camss->dev, "PLANCK csid cfg: sink=0x%08x src=0x%08x dt=0x%02x decode=0x%x lanes=%u lane_assign=0x%x csiphy=%u\n",
++			 sink_code, src_code, format->data_type, format->decode_format,
++			 csid->phy.lane_cnt, csid->phy.lane_assign, csid->phy.csiphy_id);
++
+ 		if (tg->enabled) {
+ 			val = CAMSS_CSID_TG_CTRL_ENABLE;
+ 			writel_relaxed(val, csid->base + CAMSS_CSID_TG_CTRL);
+diff --git a/drivers/media/platform/qcom/camss/camss-csid-gen2.c b/drivers/media/platform/qcom/camss/camss-csid-gen2.c
+index 2a1746dcc..ef32f4532 100644
+--- a/drivers/media/platform/qcom/camss/camss-csid-gen2.c
++++ b/drivers/media/platform/qcom/camss/camss-csid-gen2.c
+@@ -332,6 +332,8 @@ static void csid_configure_stream(struct csid_device *csid, u8 enable)
+ 			if (tg->enabled)
+ 				__csid_configure_testgen(csid, enable, i);
+ 
++			dev_info(csid->camss->dev, "PLANCK gen2 csid cfg vc=%u en=%u lanes=%u lane_assign=0x%x\n",
++				 i, enable, csid->phy.lane_cnt, csid->phy.lane_assign);
+ 			__csid_configure_rdi_stream(csid, enable, i);
+ 			__csid_configure_rx(csid, &csid->phy, i);
+ 			__csid_ctrl_rdi(csid, enable, i);
+@@ -366,12 +368,16 @@ static irqreturn_t csid_isr(int irq, void *dev)
+ 
+ 	val = readl_relaxed(csid->base + CSID_CSI2_RX_IRQ_STATUS);
+ 	writel_relaxed(val, csid->base + CSID_CSI2_RX_IRQ_CLEAR);
++	dev_info(csid->camss->dev, "PLANCK gen2 csid_isr top=0x%08x csi2rx=0x%08x en_vc=0x%x\n",
++		 readl_relaxed(csid->base + CSID_TOP_IRQ_STATUS), val, csid->phy.en_vc);
+ 
+ 	/* Read and clear IRQ status for each enabled RDI channel */
+ 	for (i = 0; i < MSM_CSID_MAX_SRC_STREAMS; i++)
+ 		if (csid->phy.en_vc & BIT(i)) {
+ 			val = readl_relaxed(csid->base + CSID_CSI2_RDIN_IRQ_STATUS(i));
+ 			writel_relaxed(val, csid->base + CSID_CSI2_RDIN_IRQ_CLEAR(i));
++			if (val)
++				dev_info(csid->camss->dev, "PLANCK gen2 RDI%d irq=0x%08x\n", i, val);
+ 		}
+ 
+ 	val = 1 << IRQ_CMD_CLEAR;
+diff --git a/drivers/media/platform/qcom/camss/camss-csid.c b/drivers/media/platform/qcom/camss/camss-csid.c
+index 5284b5857..0c15c2418 100644
+--- a/drivers/media/platform/qcom/camss/camss-csid.c
++++ b/drivers/media/platform/qcom/camss/camss-csid.c
+@@ -775,9 +775,14 @@ static int csid_set_stream(struct v4l2_subdev *sd, int enable)
+ 			return -ENOLINK;
+ 	}
+ 
++	dev_info(csid->camss->dev, "PLANCK csid_set_stream enable=%d need_vc_update=%d testgen=%d\n",
++		 enable, csid->phy.need_vc_update, csid->testgen.enabled);
+ 	if (csid->phy.need_vc_update) {
++		dev_info(csid->camss->dev, "PLANCK csid configure_stream(%d) executing\n", enable);
+ 		csid->res->hw_ops->configure_stream(csid, enable);
+ 		csid->phy.need_vc_update = false;
++	} else {
++		dev_info(csid->camss->dev, "PLANCK csid configure_stream SKIPPED (need_vc_update=0)\n");
+ 	}
+ 
+ 	return 0;
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+index 377f30177..9f1a02ac9 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+@@ -935,6 +935,9 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+ 
+ 	settle_cnt = csiphy_settle_cnt_calc(link_freq, csiphy->timer_clk_rate);
+ 
++	/* Planck: Windows gc5025 bin uses settle_time_ns=96; force it (96/4.167-1=22) */
++	if (link_freq == 328000000 || link_freq == 720000000)
++		settle_cnt = 22;
+ 	dev_info(csiphy->camss->dev, "3PH lanes_enable link_freq=%lld timer=%u settle=%u lanes=%u lane_mask=0x%x\n",
+ 		 link_freq, csiphy->timer_clk_rate, settle_cnt, c->num_data, lane_mask);
+ 
+@@ -967,6 +970,19 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+ 		writel_relaxed(0, csiphy->base +
+ 			       CSIPHY_3PH_CMN_CSI_COMMON_CTRLn(regs->offset, i));
+ 	}
++
++	/* Planck debug: read PHY common status after sensor has had time to stream */
++	mdelay(100);
++	{
++		u32 st0 = readl_relaxed(csiphy->base +
++				      CSIPHY_3PH_CMN_CSI_COMMON_STATUSn(regs->offset, 0));
++		u32 st1 = readl_relaxed(csiphy->base +
++				      CSIPHY_3PH_CMN_CSI_COMMON_STATUSn(regs->offset, 1));
++		u32 st2 = readl_relaxed(csiphy->base +
++				      CSIPHY_3PH_CMN_CSI_COMMON_STATUSn(regs->offset, 2));
++		dev_info(csiphy->camss->dev, "PLANCK 3PH STATUS0=0x%08x STATUS1=0x%08x STATUS2=0x%08x\n",
++			 st0, st1, st2);
++	}
+ }
+ 
+ static void csiphy_lanes_disable(struct csiphy_device *csiphy,

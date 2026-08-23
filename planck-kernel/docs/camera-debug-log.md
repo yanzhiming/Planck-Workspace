@@ -803,3 +803,39 @@ camss.c camss_link_entities():在 csiphy->csid 全连接循环中,
 2. 二进制删除 vermagic 尾部 + 字符(本地 git dirty 导致)
 3. 设备:rmmod qcom_camss -> 替换 /lib/modules/.../qcom-camss.ko -> modprobe
 4. 重启 wireplumber:systemctl --user restart wireplumber
+
+## 18. 前后摄 power-cycle 修复 + 720MHz link(2026-08-24)
+
+### 18.1 问题
+
+- 前摄第一次能出帧,重复流式后 MIPI 输出停止(0x3f 读回 0x91 但 CSID 无数据)。
+- 后摄切换一次后无画面/颜色错乱(蓝红)。
+
+### 18.2 根因
+
+- GC5025 / S5K3L6XX 在 soft-standby -> streaming 循环后传感器内部状态卡死,
+  只有完整 power cycle(MCLK 关闭 + reset)才能恢复。
+- 前摄 dovvdd 与后摄 vddio 共享 vreg_lvs1a_1p8,前摄禁用 regulator 会
+  连带关闭后摄电源(切换后后摄失败)。
+- 前摄 link frequency 328MHz 与 DTS/Windows 原厂 720MHz 不一致。
+
+### 18.3 修复(src 提交 12b480bb9)
+
+- gc5025 __gc5025_stop_stream:软 standby 后关闭 MCLK + reset 拉高,
+  下次 stream-on 完整重新初始化。
+- gc5025 __gc5025_power_off:不再禁用 regulator(共享 lvs1a 保护)。
+- gc5025 GC5025_LINK_FREQ_MHZ:328MHz -> 720MHz(匹配 DTS/Windows)。
+- s5k3l6xx s_stream(0):完整 power down(MCLK + reset)。
+- camss:跳过 csid1 -> vfe0 链接,前摄走 vfe1_rdi0。
+
+### 18.4 补丁
+
+- patches/0006-arm64-qcom-planck-camss-debug-settle.patch(调试打印 + settle)
+- patches/0007-arm64-qcom-planck-sensor-power-cycle-720mhz.patch
+
+### 18.5 验证
+
+- 前摄连续多次出帧(52465920 字节/帧),切后摄再切回仍出帧。
+- 后摄独立正常。切换后后摄失败问题部分解决(共享 lvs1a 保护)。
+- GNOME 相机:后摄首次正常,切换后颜色错乱(蓝红)仍待解决;
+  前摄无画面(sensor 输出但 CSID 收不到数据,待进一步调查)。

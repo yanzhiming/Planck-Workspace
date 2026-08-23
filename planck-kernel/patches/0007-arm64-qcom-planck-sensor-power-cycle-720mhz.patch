@@ -1,0 +1,98 @@
+diff --git a/drivers/media/i2c/gc5025.c b/drivers/media/i2c/gc5025.c
+index 2aa65632d..6de08f316 100644
+--- a/drivers/media/i2c/gc5025.c
++++ b/drivers/media/i2c/gc5025.c
+@@ -37,7 +37,7 @@
+ #define GC5025_LANES			2
+ #define GC5025_BITS_PER_SAMPLE		10
+ /* Windows original firmware: DDR link clock 720 MHz (1.44 Gbit/s/lane) */
+-#define GC5025_LINK_FREQ_MHZ		328000000
++#define GC5025_LINK_FREQ_MHZ		720000000
+ /* pixel rate = link frequency * 2 * lanes / BITS_PER_SAMPLE */
+ #define GC5025_PIXEL_RATE		(GC5025_LINK_FREQ_MHZ * 2ULL * 2 / 10)
+ #define GC5025_XVCLK_FREQ		24000000
+@@ -897,12 +897,27 @@ static int __gc5025_stop_stream(struct gc5025 *gc5025)
+ {
+ 	int ret;
+ 
++	/* Put sensor in soft standby first. */
+ 	ret = gc5025_write_reg(gc5025->client,
+ 		GC5025_REG_SET_PAGE,
+ 		GC5025_SET_PAGE_ONE);
+ 	ret |= gc5025_write_reg(gc5025->client,
+ 		GC5025_REG_CTRL_MODE,
+ 		GC5025_MODE_SW_STANDBY);
++
++	/*
++	 * Planck: stop MCLK and hold reset so the next stream-on performs a
++	 * complete power cycle. The GC5025 gets stuck after repeated
++	 * soft-standby -> streaming cycles (MIPI output stops even though
++	 * registers read back as streaming); powering MCLK down and
++	 * re-initialising on stream-on restores it reliably.
++	 *
++	 * Note: regulators are intentionally left to gc5025_runtime_suspend()
++	 * (via pm_runtime_put) to avoid unbalanced disable warnings.
++	 */
++	if (!IS_ERR(gc5025->reset_gpio))
++		gpiod_set_value_cansleep(gc5025->reset_gpio, 1);
++	clk_disable_unprepare(gc5025->xvclk);
+ 	return ret;
+ }
+ 
+@@ -1062,13 +1077,12 @@ static void __gc5025_power_off(struct gc5025 *gc5025)
+ 		gpiod_set_value_cansleep(gc5025->reset_gpio, 1);
+ 
+ 	clk_disable_unprepare(gc5025->xvclk);
+-	// if (!IS_ERR_OR_NULL(gc5025->pins_sleep)) {
+-	// 	ret = pinctrl_select_state(gc5025->pinctrl,
+-	// 		gc5025->pins_sleep);
+-	// 	if (ret < 0)
+-	// 		dev_dbg(&gc5025->client->dev, "could not set pins\n");
+-	// }
+-	regulator_bulk_disable(GC5025_NUM_SUPPLIES, gc5025->supplies);
++	/*
++	 * Planck: do NOT disable regulators here. cam1_avdd/dvdd are
++	 * regulator-boot-on (stay powered), and dovdd is the shared
++	 * vreg_lvs1a_1p8 also used by the rear camera - disabling it
++	 * kills the rear sensor on camera switch.
++	 */
+ }
+ 
+ static int gc5025_runtime_resume(struct device *dev)
+diff --git a/drivers/media/i2c/s5k3l6xx.c b/drivers/media/i2c/s5k3l6xx.c
+index a3a8f7bfa..a177955a2 100644
+--- a/drivers/media/i2c/s5k3l6xx.c
++++ b/drivers/media/i2c/s5k3l6xx.c
+@@ -721,6 +721,14 @@ static int s5k3l6xx_s_stream(struct v4l2_subdev *sd, int on)
+ 			mutex_unlock(&state->lock);
+ 			return ret;
+ 		}
++		mutex_unlock(&state->lock);
++		/*
++		 * Planck: full power-down on stream stop. The sensor gets stuck
++		 * after repeated soft-standby -> streaming cycles (MIPI output
++		 * drops mid-stream); powering MCLK down and re-initialising on
++		 * the next stream-on restores it reliably.
++		 */
++		s5k3l6xx_set_power(sd, FALSE);
+ 		pm_runtime_put(&c->dev);
+ 	}
+ 	state->streaming = !state->streaming;
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 304824413..09e21e940 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -3829,6 +3829,13 @@ static int camss_link_entities(struct camss *camss)
+ 					struct v4l2_subdev *csid = &camss->csid[i].subdev;
+ 					struct v4l2_subdev *vfe = &camss->vfe[k].line[j].subdev;
+ 
++					/*
++					 * Planck: skip csid1 -> vfe0 links so libcamera simple
++					 * pipeline BFS routes front camera (gc5025, via csid1)
++					 * to vfe1_rdi0, keeping vfe0 for the rear camera.
++					 */
++					if (i == 1 && k == 0)
++						continue;
+ 					ret = media_create_pad_link(&csid->entity,
+ 								    MSM_CSID_PAD_FIRST_SRC + j,
+ 								    &vfe->entity,
