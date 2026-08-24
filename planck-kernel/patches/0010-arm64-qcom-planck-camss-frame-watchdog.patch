@@ -1,8 +1,100 @@
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe-17x.c b/drivers/media/platform/qcom/camss/camss-vfe-17x.c
+index e5ee7e717..6de8d72cb 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe-17x.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-17x.c
+@@ -547,6 +547,9 @@ static void vfe_isr_wm_done(struct vfe_device *vfe, u8 wm)
+ 
+ 	spin_unlock_irqrestore(&vfe->output_lock, flags);
+ 
++	/* Planck: keep the frame watchdog alive */
++	line->video_out.last_frame_jiffies = jiffies;
++
+ 	vb2_buffer_done(&ready_buf->vb.vb2_buf, VB2_BUF_STATE_DONE);
+ 
+ 	return;
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe-gen1.c b/drivers/media/platform/qcom/camss/camss-vfe-gen1.c
+index d84a375e3..1d23552c4 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe-gen1.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-gen1.c
+@@ -665,6 +665,12 @@ static void vfe_isr_wm_done(struct vfe_device *vfe, u8 wm)
+ 
+ 	spin_unlock_irqrestore(&vfe->output_lock, flags);
+ 
++	/* Planck: keep the frame watchdog alive */
++	{
++		struct vfe_line *line = &vfe->line[vfe->wm_output_map[wm]];
++		line->video_out.last_frame_jiffies = jiffies;
++	}
++
+ 	if (output->state == VFE_OUTPUT_STOPPING)
+ 		output->last_buffer = ready_buf;
+ 	else
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
+index dff8d0a1e..871f328e2 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -490,6 +490,9 @@ void vfe_buf_done(struct vfe_device *vfe, int wm)
+ 
+ 	spin_unlock_irqrestore(&vfe->output_lock, flags);
+ 
++	/* Planck: keep the frame watchdog alive */
++	line->video_out.last_frame_jiffies = jiffies;
++
+ 	vb2_buffer_done(&ready_buf->vb.vb2_buf, VB2_BUF_STATE_DONE);
+ 
+ 	return;
 diff --git a/drivers/media/platform/qcom/camss/camss-video.c b/drivers/media/platform/qcom/camss/camss-video.c
-index fc5e84771..dc42b07a0 100644
+index 0ade6c3a1..dc42b07a0 100644
 --- a/drivers/media/platform/qcom/camss/camss-video.c
 +++ b/drivers/media/platform/qcom/camss/camss-video.c
-@@ -340,10 +340,13 @@ static void video_stop_streaming(struct vb2_queue *q)
+@@ -240,6 +240,25 @@ static int video_prepare_streaming(struct vb2_queue *q)
+ 	return ret;
+ }
+ 
++static void video_frame_watchdog(struct work_struct *work)
++{
++	struct camss_video *video = container_of(work, struct camss_video,
++						frame_wd.work);
++
++	if (!vb2_is_streaming(&video->vb2_q))
++		return;
++
++	if (time_after(jiffies, video->last_frame_jiffies +
++			     msecs_to_jiffies(3000))) {
++		dev_err(video->camss->dev,
++			"No frame for 3s - aborting stream (sensor MIPI lost?)\n");
++		vb2_queue_error(&video->vb2_q);
++		return;
++	}
++
++	schedule_delayed_work(&video->frame_wd, msecs_to_jiffies(1000));
++}
++
+ static int video_start_streaming(struct vb2_queue *q, unsigned int count)
+ {
+ 	struct camss_video *video = vb2_get_drv_priv(q);
+@@ -279,6 +298,11 @@ static int video_start_streaming(struct vb2_queue *q, unsigned int count)
+ 			goto error;
+ 	}
+ 
++	/* Start the frame watchdog */
++	video->last_frame_jiffies = jiffies;
++	INIT_DELAYED_WORK(&video->frame_wd, video_frame_watchdog);
++	schedule_delayed_work(&video->frame_wd, msecs_to_jiffies(1000));
++
+ 	return 0;
+ 
+ error:
+@@ -299,6 +323,8 @@ static void video_stop_streaming(struct vb2_queue *q)
+ 	struct v4l2_subdev *subdev;
+ 	int ret;
+ 
++	cancel_delayed_work_sync(&video->frame_wd);
++
+ 	entity = &vdev->entity;
+ 	while (1) {
+ 		pad = &entity->pads[0];
+@@ -314,10 +340,13 @@ static void video_stop_streaming(struct vb2_queue *q)
  
  		ret = v4l2_subdev_call(subdev, video, s_stream, 0);
  
@@ -20,3 +112,20 @@ index fc5e84771..dc42b07a0 100644
  	}
  
  	video_device_pipeline_stop(vdev);
+diff --git a/drivers/media/platform/qcom/camss/camss-video.h b/drivers/media/platform/qcom/camss/camss-video.h
+index d3e56e240..9171f39fb 100644
+--- a/drivers/media/platform/qcom/camss/camss-video.h
++++ b/drivers/media/platform/qcom/camss/camss-video.h
+@@ -48,6 +48,12 @@ struct camss_video {
+ 	unsigned int line_based;
+ 	const struct camss_format_info *formats;
+ 	unsigned int nformats;
++	/* Planck: frame watchdog - abort stream if no new frame arrives,
++	 * otherwise userspace (e.g. GNOME Camera) hangs forever waiting
++	 * for a DQBUF when the sensor loses its MIPI output (e.g. the
++	 * physical connector is disturbed while moving the device). */
++	struct delayed_work frame_wd;
++	unsigned long last_frame_jiffies;
+ };
+ 
+ int msm_video_register(struct camss_video *video, struct v4l2_device *v4l2_dev,
