@@ -863,3 +863,34 @@ camss.c camss_link_entities():在 csiphy->csid 全连接循环中,
 
 - 定位并控制 STANDBY 引脚(PMIC gpio13 或其它);
 - 或用逻辑分析仪/示波器确认前摄 MIPI 数据 lane 是否物理有信号。
+
+## 第 19 章:后摄 S5K3L6XX 使用 Windows 原厂寄存器表(2026-08-24)
+
+**背景**:后摄(s5k3l6xx)虽能出帧但:颜色红蓝错乱(libcamera 报 (+2,+2) 裁剪偏移)、
+预览撕裂、移动设备后卡死、GNOME 相机重启无响应。
+
+**根因分析**:
+1. 本地驱动源自 Librem 5 下游,寄存器值与 Windows 原厂不符:
+   - crop: 本地 (0,0)-(4200,3120),Windows 原厂 sensor.bin 是 (8,8)-(4215,3127)
+     → Bayer 排列错位 → 红蓝互换;libcamera 算出的 (+2,+2) 偏移
+   - hts: 本地 0x1980,官方 0x1320(1:4/1:2)/0x1ce0(1:1)
+   - op_pll: 本地 0x36/0x53/0x6c,官方 0x56/0x64
+   - 缺 common_regs(0x0300-0x030c PLL 配置 + 内部寄存器)和 0x0820 link rate
+2. Windows 原厂固件确认:qccamrearsensor850 包内
+   com.qti.sensormodule.liteon_S5K3L6.bin(s5k3l6sensor.bin),crop 4208x3120 用 (8,8)
+3. 卡死:camss 无帧超时机制,传感器失锁后 DQBUF 永久阻塞
+
+**修改**(0009/0010 补丁,已推送 CNB f143995):
+- s5k3l6xx.c: 三模式寄存器表全部对齐官方 upstream Librem 5 驱动
+  (MCLK 24MHz → op_pll=0x64 → 600MHz link,0x0820=1200)
+- DTS: link-frequencies 324MHz → 600MHz
+- camss: frame watchdog,3s 无新帧则 vb2_queue_error 中止流
+  (SDM845 用 vfe_ops_170,last_frame_jiffies 在 camss-vfe-17x.c wm_done 更新)
+
+**结果**:
+- 后摄 19.1fps 稳定出帧,颜色正常(B=108/G=153/R=140 中性场景)
+- 6 次连续开关流 6/6 成功
+- 150+ 帧长时捕获无 watchdog 误报
+- 前摄(gc5025)仍无帧,但 watchdog 3s 后优雅中止而非卡死
+
+**注意**:cam 编号不稳定(重启后 1/2 可能互换前后摄),测试前先 cam --list
