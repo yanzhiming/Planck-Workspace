@@ -1,0 +1,354 @@
+diff --git a/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+index 93f8bcdd1..0bd2ceac3 100644
+--- a/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
++++ b/arch/arm64/boot/dts/qcom/sdm850-huawei-matebook-e-2019.dts
+@@ -638,7 +638,7 @@ s5k3l6xx: rear-camera@10 {
+ 		port {
+ 			s5k3l6xx_out: endpoint {
+ 				data-lanes = <1 2>;
+-				link-frequencies = /bits/ 64 <324000000>;
++				link-frequencies = /bits/ 64 <600000000>;
+ 				remote-endpoint = <&csiphy0_in>;
+ 			};
+ 		};
+diff --git a/drivers/media/i2c/s5k3l6xx.c b/drivers/media/i2c/s5k3l6xx.c
+index a177955a2..d8359a8c7 100644
+--- a/drivers/media/i2c/s5k3l6xx.c
++++ b/drivers/media/i2c/s5k3l6xx.c
+@@ -98,131 +98,137 @@ struct s5k3l6xx_reg {
+ };
+ 
+ // Downscaled 1:4 in both directions.
+-// Spans the entire sensor. Fps unknown.
+-// Relies on defaults to be set correctly.
++// Register values from the upstream Librem 5 S5K3L6 driver (2026) and the
++// Windows factory sensor.bin (crop 8,8 - 4215,3127, hts/vts matching).
++// MCLK is 24 MHz here, so op_pll_multiplier 0x64 yields a 600 MHz MIPI link
++// (24 * 0x64 / 4 = 600); requested link rate 0x0820 = 600 * 2 = 1200.
+ static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
+-	// extclk freq 25MHz (doesn't seem to matter)
+-	// FIXME: this is mclk, and should be set accordingly
+-	{ 0x0136, 0x1900,       2 },
++	// extclk freq 24MHz
++	{ 0x0136, 0x1800,       2 },
+ 
+ 	// x_output_size
+ 	{ 0x034c, 0x041c,       2 },
+-	// line length in pixel clocks. at least x_output_size * 1.16
+-	// if using binning multiply x_output_size by the binning factor first
+-	{ 0x0342, 0x1980,       2 },
+ 	// y_output_size
+ 	{ 0x034e, 0x030c,       2 },
+ 
+-	// op_pll_multiplier, default 0064
+-	{ 0x030e, 0x0036,       2 },
+-
+-	// y_addr_start
+-	{ 0x0346, 0x0000,       2 },
+-	// end = y_output_size * binning_factor + y_addr_start
+-	{ 0x034a, 0x0c30,       2 },
+-	// x_addr_start
++	// Crop: y_addr_start/end, x_addr_start/end (active array 8,8 - 4215,3127)
++	{ 0x0346, 0x0008,       2 },
++	{ 0x034a, 0x0c37,       2 },
+ 	{ 0x0344, 0x0008,       2 },
+-	// end = x_output_size * binning_factor + x_addr_start - 1
+ 	{ 0x0348, 0x1077,       2 },
+ 
+-	// binning enable
++	// line length (hts) and frame length (vts)
++	{ 0x0342, 0x1320,       2 },
++	{ 0x0340, 0x0331,       2 },
++
++	// op_pll_multiplier (600MHz at 24MHz MCLK)
++	{ 0x030e, 0x0064,       2 },
++	// requested MIPI link rate: 600 MHz * 2 = 1200
++	{ 0x0820, 0x04b0,       2 },
++
++	// data format RAW8, lane mode 2 lanes
++	{ 0x0112, 0x0808,       2 },
++	{ 0x0114, 0x01,         1 },
++
++	// binning 4x4 (from upstream driver)
+ 	{ 0x0900, 0x01, 1 },
+-	// type: 1/?x, 1/?y, full binning when matching skips
+ 	{ 0x0901, 0x44, 1 },
+-	// y_odd_inc
+ 	{ 0x0387, 0x07, 1 },
+-
+-	// Noise reduction
+-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
+-	// They work slightly differently depending on the value of 307b:80
+-	// Lower values seem to make analog gain behave in a non-linear way.
+-	{ 0x3074, 0x0977, 2},
++	{ 0x3090, 0x8000,       2 },
++	{ 0x314a, 0x5f02,       2 },
++	{ 0x32b2, 0x0006,       2 },
++	{ 0x32b4, 0x0006,       2 },
++	{ 0x32b6, 0x0006,       2 },
++	{ 0x32b8, 0x0006,       2 },
++	{ 0x3238, 0x000a,       2 },
++	{ 0x380c, 0x003b,       2 },
+ };
+ 
+ // Downscaled 1:2 in both directions.
+-// Spans the entire sensor. Fps unknown.
+-// Relies on defaults to be set correctly.
++// Upstream Librem 5 S5K3L6 values; op_pll 0x64 for 600MHz at 24MHz MCLK.
+ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
+-	// extclk freq 25MHz (doesn't seem to matter)
+-	{ 0x0136, 0x1900,       2 },
++	// extclk freq 24MHz
++	{ 0x0136, 0x1800,       2 },
+ 
+ 	// x_output_size
+ 	{ 0x034c, 0x0838,       2 },
+ 	// y_output_size
+ 	{ 0x034e, 0x0618,       2 },
+-	// op_pll_multiplier, default 0064
+-	// 0036 is ok when 175MHz selected on mipi side (IMX8MQ_CLK_CSI2_PHY_REF), although it makes the source clock 216MHz (double-check)
+-	// 0042 ok for 200MHz
+-	// 0052 ok for 250MHz
+-	{ 0x030e, 0x0053,       2 },
+-
+-	// y_addr_start
+-	{ 0x0346, 0x0000,       2 },
+-	// end
+-	{ 0x034a, 0x0c30,       2 },
+-	// x_addr_start
+-	{ 0x0344, 0x0000,       2 },
+-	// end to match sensor
+-	{ 0x0348, 0x1068,       2 },
+-
+-	// binning in 1:2 mode seems to average out focus pixels.
+-	// binning enable
++
++	// Crop: y_addr_start/end, x_addr_start/end
++	{ 0x0346, 0x0008,       2 },
++	{ 0x034a, 0x0c37,       2 },
++	{ 0x0344, 0x0008,       2 },
++	{ 0x0348, 0x1077,       2 },
++
++	// line length (hts) and frame length (vts)
++	{ 0x0342, 0x1320,       2 },
++	{ 0x0340, 0x0662,       2 },
++
++	// op_pll_multiplier (600MHz at 24MHz MCLK)
++	{ 0x030e, 0x0064,       2 },
++	// requested MIPI link rate: 600 MHz * 2 = 1200
++	{ 0x0820, 0x04b0,       2 },
++
++	// data format RAW8, lane mode 2 lanes
++	{ 0x0112, 0x0808,       2 },
++	{ 0x0114, 0x01,         1 },
++
++	// binning 2x2 (from upstream driver)
+ 	{ 0x0900, 0x01, 1 },
+-	// type: 1/?x, 1/?y, full binning when matching skips
+ 	{ 0x0901, 0x22, 1 },
+-	// x binning skips 8-pixel bocks, making it useless
+-	// y_odd_inc
+ 	{ 0x0387, 0x03, 1 },
+-
+-	// Noise reduction
+-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
+-	// They work slightly differently depending on the value of 307b:80
+-	// 0x0972 makes focus pixels appear.
+-	// Lower values seem to make analog gain behave in a non-linear way.
+-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:2.
+-
+-	// filter out autofocus pixels
+-	// FIXME: this should be behind a custom control instead
+-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
++	{ 0x3090, 0x8000,       2 },
++	{ 0x314a, 0x5f02,       2 },
++	{ 0x32b2, 0x0003,       2 },
++	{ 0x32b4, 0x0003,       2 },
++	{ 0x32b6, 0x0003,       2 },
++	{ 0x32b8, 0x0003,       2 },
++	{ 0x3238, 0x000b,       2 },
++	{ 0x380c, 0x0049,       2 },
+ };
+ 
+ // Not scaled.
+-// Spans the entire sensor. Fps unknown.
+-// Relies on defaults to be set correctly.
++// Upstream Librem 5 S5K3L6 values; op_pll 0x64 for 600MHz at 24MHz MCLK.
+ static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
+-	// extclk freq (doesn't actually matter)
+-	{ 0x0136, 0x1900,       2 },
++	// extclk freq 24MHz
++	{ 0x0136, 0x1800,       2 },
+ 
+ 	// x_output_size
+ 	{ 0x034c, 0x1070,       2 },
+ 	// y_output_size
+ 	{ 0x034e, 0x0c30,       2 },
+-	// op_pll_multiplier, default 0064
+-	// 0036 is good (max) when 175MHz selected on mipi side, although it makes the source clock 216MHz (double-check)
+-	// 0042 ok for 200MHz
+-	// 0052 ok for 250MHz
+-	// 006c for 333Mhz
+-	{ 0x030e, 0x006c,       2 },
+-
+-	// y_addr_start
+-	{ 0x0346, 0x0000,       2 },
+-	// end
+-	{ 0x034a, 0x0c30,       2 },
+-	// x_addr_start
+-	{ 0x0344, 0x0000,       2 },
+-	// end to match sensor
+-	{ 0x0348, 0x1068,       2 },
+-	// line length in pixel clocks
+-	{ 0x0342, 0x1980,       2 },
+ 
+-	// Noise reduction
+-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
+-	// They work slightly differently depending on the value of 307b:80
+-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:!, might introduce banding.
++	// Crop: y_addr_start/end, x_addr_start/end
++	{ 0x0346, 0x0008,       2 },
++	{ 0x034a, 0x0c37,       2 },
++	{ 0x0344, 0x0008,       2 },
++	{ 0x0348, 0x1077,       2 },
+ 
+-	// filter out autofocus pixels
+-	// FIXME: this should be behind a custom control instead
+-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
++	// line length (hts) and frame length (vts)
++	{ 0x0342, 0x1ce0,       2 },
++	{ 0x0340, 0x0cbc,       2 },
++
++	// op_pll_multiplier (600MHz at 24MHz MCLK)
++	{ 0x030e, 0x0064,       2 },
++	// requested MIPI link rate: 600 MHz * 2 = 1200
++	{ 0x0820, 0x04b0,       2 },
++
++	// data format RAW8, lane mode 2 lanes
++	{ 0x0112, 0x0808,       2 },
++	{ 0x0114, 0x01,         1 },
++
++	// no binning (from upstream driver)
++	{ 0x0900, 0x00, 1 },
++	{ 0x0387, 0x01, 1 },
++	{ 0x3090, 0x8800,       2 },
++	{ 0x314a, 0x5f00,       2 },
++	{ 0x32b2, 0x0000,       2 },
++	{ 0x32b4, 0x0000,       2 },
++	{ 0x32b6, 0x0000,       2 },
++	{ 0x32b8, 0x0000,       2 },
++	{ 0x3238, 0x000c,       2 },
++	{ 0x380c, 0x0090,       2 },
+ };
+ 
+ #define PAD_CIS 0
+@@ -340,7 +346,7 @@ static const struct s5k3l6xx_frame s5k3l6xx_frames[] = {
+ 		.streamregcount = ARRAY_SIZE(frame_1052x780px_8bit_xfps_2lane),
+ 
+ 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
+-		.mipi_multiplier = 0x36 / 4,
++		.mipi_multiplier = 0x64 / 4,
+ 	},
+ 	{
+ 		.name = "1:2 8bpp +fps",
+@@ -348,7 +354,7 @@ static const struct s5k3l6xx_frame s5k3l6xx_frames[] = {
+ 		.streamregs = frame_2104x1560px_8bit_xfps_2lane,
+ 		.streamregcount = ARRAY_SIZE(frame_2104x1560px_8bit_xfps_2lane),
+ 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
+-		.mipi_multiplier = 0x53 / 4,
++		.mipi_multiplier = 0x64 / 4,
+ 	},
+ 	{
+ 		.name = "1:1 8bpp ?fps",
+@@ -356,7 +362,7 @@ static const struct s5k3l6xx_frame s5k3l6xx_frames[] = {
+ 		.streamregs = frame_4208x3120px_8bit_xfps_2lane,
+ 		.streamregcount = ARRAY_SIZE(frame_4208x3120px_8bit_xfps_2lane),
+ 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
+-		.mipi_multiplier = 0x33 / 4,
++		.mipi_multiplier = 0x64 / 4,
+ 	},
+ };
+ 
+@@ -521,12 +527,52 @@ static int s5k3l6xx_find_pixfmt(const struct v4l2_mbus_framefmt *mf)
+ 	return c;
+ }
+ 
+-static const struct s5k3l6xx_reg setstream[] = {
++// Common register settings from the upstream Librem 5 S5K3L6 driver
++// (applied on every stream-on before the mode-specific registers).
++static const struct s5k3l6xx_reg s5k3l6xx_common_regs[] = {
+ 	{ S5K3L6XX_REG_DATA_FORMAT, S5K3L6XX_DATA_FORMAT_RAW8, 2 },
++	// PLL configuration
++	{ 0x0300, 0x0005, 2 },
++	{ 0x0304, 0x0004, 2 },
++	{ 0x0306, 0x0060, 2 },
++	{ 0x030c, 0x0004, 2 },
++	// Internal sensor settings from upstream driver
++	{ 0x3002, 0x0e00, 2 },
++	{ 0x3006, 0x1000, 2 },
++	{ 0x300a, 0x0c00, 2 },
++	{ 0x3018, 0xc500, 2 },
++	{ 0x3024, 0x0016, 2 },
++	{ 0x306a, 0x2f4c, 2 },
++	{ 0x3070, 0x3d00, 2 },
++	{ 0x3072, 0x0013, 2 },
+ 	// Noise reduction
+-	// Bit 0x0080 will create noise when off (by default)
++	// The last 3 bits (0x0007) control some global brightness/noise pattern.
++	// They work slightly differently depending on the value of 307b:80
++	// 0x0977 avoids banding and non-linear analog gain.
++	{ 0x3074, 0x0977, 2 },
++	{ 0x3076, 0x9411, 2 },
+ 	// Raises data pedestal to 15-16.
+-	{ 0x307a, 0x0d00, 2 },
++	{ 0x307a, 0x0d20, 2 },
++	{ 0x3084, 0x1314, 2 },
++	{ 0x309c, 0x0640, 2 },
++	{ 0x309e, 0x002d, 2 },
++	{ 0x3266, 0x0001, 2 },
++	{ 0x3452, 0x0000, 2 },
++	{ 0x345a, 0x0000, 2 },
++	{ 0x345c, 0x0000, 2 },
++	{ 0x345e, 0x0000, 2 },
++	{ 0x3460, 0x0000, 2 },
++	{ 0x38da, 0x000a, 2 },
++	{ 0x38dc, 0x000b, 2 },
++	{ 0x38d6, 0x000a, 2 },
++	{ 0x3932, 0x1000, 2 },
++	{ 0x393e, 0x4000, 2 },
++	{ 0x3c36, 0x2800, 2 },
++	{ 0x3c38, 0x0028, 2 },
++	// MIPI continuous clock
++	{ 0x38a1, 0x7e, 1 },
++	// BPC + filter out autofocus pixels
++	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER | 0x1, 1 },
+ };
+ 
+ static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
+@@ -539,7 +585,8 @@ static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
+ 
+ 	// This may mess up PLL settings...
+ 	// If the above already enabled streaming (setfile A), we're also in trouble.
+-	ret = s5k3l6xx_submit_regs(state, setstream, ARRAY_SIZE(setstream));
++	ret = s5k3l6xx_submit_regs(state, s5k3l6xx_common_regs,
++				   ARRAY_SIZE(s5k3l6xx_common_regs));
+ 	if (ret < 0)
+ 		return ret;
+ 
+@@ -893,14 +940,9 @@ static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd,
+  */
+ #define MIPI_CLOCK(extclk, div, multiplier, scaler) ((extclk / div * multiplier) << scaler)
+ 
+-// FIXME: this assumes ext clock of 25MHz (as seen on the L5).
+-// It probably can't be computed at compile time
+-// because mclk is not fixed.
++// Planck: 24MHz MCLK with op_pll_multiplier 0x64 gives a 600MHz MIPI link.
+ static const s64 s5k3l6xx_link_freqs_menu[] = {
+-	MIPI_CLOCK(25000000, 4, 0x33, 0), // 0x33 from 1:1 mode
+-	MIPI_CLOCK(25000000, 4, 0x36, 0), // 0x36 from 1:4 mode
+-	MIPI_CLOCK(25000000, 4, 0x53, 0), // 0x53 from 1:2 mode
+-	MIPI_CLOCK(24000000, 4, 0x64, 0), // all from defaults (600MHz, seems right? MIPI maxes out at 625 according to module datasheet)
++	MIPI_CLOCK(24000000, 4, 0x64, 0), // 24 * 100 / 4 = 600 [MHz]
+ };
+ 
+ 
