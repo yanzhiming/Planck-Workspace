@@ -839,3 +839,27 @@ camss.c camss_link_entities():在 csiphy->csid 全连接循环中,
 - 后摄独立正常。切换后后摄失败问题部分解决(共享 lvs1a 保护)。
 - GNOME 相机:后摄首次正常,切换后颜色错乱(蓝红)仍待解决;
   前摄无画面(sensor 输出但 CSID 收不到数据,待进一步调查)。
+
+### 18.6 重大澄清(2026-08-24 深夜)
+
+- **cam 编号不稳定**:cam --list 顺序随重启变化(有时 1=前摄,有时 1=后摄)。
+- **此前误判**:cam -c 1 的 52465920 字节帧实为**后摄**(s5k3l6xx)输出,
+  不是前摄!前摄(cam -c 2)从未真正出帧。
+- **前摄真实状态**:sensor 有 MIPI 时钟信号(PHY STATUS2=0x80),
+  但 **data lane 无数据**(CSID 无 RDI 中断,csi2rx=0,仅 RESET_DONE 中断)。
+- **结论**:前摄数据 lane 无输出的根因未解决——最大嫌疑是
+  **STANDBY 引脚未释放**(Windows 时序 STANDBY 0->1 必需,疑似 PMIC gpio13,
+  但 gpiod 无法控制,busy)。
+
+### 18.7 已部署的修复(设备实测)
+
+- gc5025 使用 **Windows 原厂 init 表**(0008 补丁):0x1a/0x1e/0x20/0x21/0x26/0x29/
+  0x32/0x34/0x81/0xcd/0xd1/0xdd/0xe1/0xe4/0x8b 全部对齐 Windows,720MHz DDR link,
+  强制 doublereset off,移除 init 阶段 0x3f=0x91。
+- 前后摄 stream-off 完整 power cycle(MCLK off + reset,0007 补丁)。
+- **后摄(cam -c 1)出帧正常**;GNOME 相机切换后颜色错乱/卡顿待查。
+
+### 18.8 下一步(前摄)
+
+- 定位并控制 STANDBY 引脚(PMIC gpio13 或其它);
+- 或用逻辑分析仪/示波器确认前摄 MIPI 数据 lane 是否物理有信号。
