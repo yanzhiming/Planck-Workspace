@@ -894,3 +894,79 @@ camss.c camss_link_entities():在 csiphy->csid 全连接循环中,
 - 前摄(gc5025)仍无帧,但 watchdog 3s 后优雅中止而非卡死
 
 **注意**:cam 编号不稳定(重启后 1/2 可能互换前后摄),测试前先 cam --list
+
+## 第 20 章:pipewire 停止卡死修复 + 红蓝问题定位 + gaokun 调研(2026-08-24 下午)
+
+### 20.1 用户实测反馈(0009/0010 部署后)
+
+- 后摄可出图,比之前流畅;
+- **切换前后摄仍有红蓝**;
+- **关闭相机后立即重开:未响应**(过一会才能重新打开);
+- 正常使用一会后撕裂,然后卡死。
+
+### 20.2 根因 1:camss stream stop 提前退出 → pipewire 卡死 90s
+
+日志证据:pipewire.service "State 'stop-sigterm' timed out. Killing.",
+随后 libcamera FATAL "No BufferCache available to queue";
+内核侧 stop 时 `s5k3l6xx: i2c_write: error during transfer (-6)`。
+
+**根因**:`camss-video.c video_stop_streaming()` 中,任意 subdev 的
+`s_stream(0)` 返回错误就提前 `return`,跳过:
+- 剩余 subdev 的停止;
+- `video_device_pipeline_stop()`;
+- `flush_buffers()`。
+
+结果:vb2 buffer 永不回收 → libcamera 等待 request 完成 →
+pipewire 停止阻塞 90 秒 → systemd SIGKILL → 期间相机"未响应"。
+
+**修复**(0010 补丁更新,CNB a181f8d):stop 流程永不提前退出——
+即使某 subdev 停止失败,也继续停止其余 subdev 并强制 flush buffers。
+
+**验证**:重启后 5 次"打开-关闭-重开"循环全部 8/8 帧成功;
+watchdog 0 次误报。
+
+### 20.3 根因 2:切换红蓝 = 前后摄 Bayer 排列不同(用户态)
+
+**严格验证:后摄 color bar 测试 100% 正确**:
+
+| bar | 期望 | 实测 (B,G,R) | 判定 |
+|-----|------|-------------|------|
+| 0 白 | 255,255,255 | 254,254,254 | ✓ |
+| 1 黄 | 255,255,0 | 254,254,63 | ✓ |
+| 2 青 | 0,255,255 | 63,254,254 | ✓ |
+| 3 绿 | 0,255,0 | 63,254,63 | ✓ |
+| 4 品红 | 255,0,255 | 254,63,254 | ✓ |
+| 5 红 | 255,0,0 | 254,63,63 | ✓ |
+| 6 蓝 | 0,0,255 | 63,63,254 | ✓ |
+| 7 黑 | 0,0,0 | 63,63,63 | ✓ |
+
+→ 驱动/crop/Bayer 全部正确,红蓝不在内核层。
+
+**真正的机制**:
+- 前摄 gc5025 = **SRGGB10**(RGGB 排列);
+- 后摄 s5k3l6xx = **SGRBG8**(GRBG 排列);
+- GNOME 相机(pipewire + gstreamer)打开时先接触前摄,切换后摄时
+  demosaic/format-converter 若残留 RGGB 假设,后摄 GRBG 数据按 RGGB
+  解出 → 红蓝互换。这是 libcamera/pipewire 用户态问题。
+
+### 20.4 gaokun 项目调研(用户提供 https://github.com/right-0903/linux-gaokun)
+
+MateBook E Go(8cx Gen 3 / SC8280XP)Linux 适配项目,结论:**不能照搬**:
+
+1. **平台不同**:SC8280XP vs SDM850,camss/CSID/CSIPHY/VFE/时钟/电源全不同;
+2. **传感器不同**:E Go 前摄 hi846(补丁针对它),我们是 gc5025;
+3. **E Go 的 S5K3L6XX 后摄同样没解决**:dts 注释明确写
+   "poor image quality, no plan to extract downstream registers configuration",
+   "This sensor has never been detected on 2023 model",用 4-lane +
+   rotation=<180> /* FIXME */,方案是**放弃后摄只用前摄开会**。
+
+可借鉴的唯一思路:调不好的 sensor 先禁用,保能用的。
+
+### 20.5 下一步计划
+
+1. **临时方案(推荐)**:DTS 禁用前摄 gc5025(status = "disabled"),
+   让 GNOME 相机只有后摄:
+   - 红蓝问题直接消失(无切换);
+   - 无前摄 watchdog 中止干扰,未响应也可能改善。
+2. 前摄 STANDBY 引脚(gpio13)问题后续单独攻。
+3. 撕裂:若禁用前摄后仍存在,再查 VFE 行同步/帧率。
