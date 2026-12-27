@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# 登录后用户会话初始化：只写用户级配置，不覆盖用户在 GNOME 优化/设置中的后续选择。
+set -euo pipefail
+
+MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/cream-chocolate/session-initialized"
+THEME_DIR=/usr/share/themes/Cream-Chocolate
+GTK4_CSS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"
+IMPORT="@import url(\"$THEME_DIR/gtk-4.0/adaptive.css\");"
+
+[[ -f $THEME_DIR/gtk-4.0/adaptive.css ]] || exit 0
+
+mkdir -p "$(dirname "$MARKER")" "$(dirname "$GTK4_CSS")"
+
+# libadwaita 只读取用户 gtk.css；@import 必须位于文件最前面。
+# 已由用户改过主题导入时不覆盖。
+if ! grep -qFx -- "$IMPORT" "$GTK4_CSS" 2>/dev/null; then
+	if grep -qE '^@import url\(".*adaptive\.css"\);$' "$GTK4_CSS" 2>/dev/null; then
+		: # 用户已配置其它主题导入，保持原样
+	else
+		staged=$(mktemp)
+		{
+			printf '%s\n' "$IMPORT"
+			[[ -f $GTK4_CSS ]] && cat "$GTK4_CSS"
+		} > "$staged"
+		cat "$staged" > "$GTK4_CSS"
+		rm -f "$staged"
+	fi
+fi
+
+if [[ -f $MARKER ]]; then
+	exit 0
+fi
+
+# 首次登录按 dconf 默认启用主题与三枚相关扩展；不启用 User Themes 之外的强制服务。
+if command -v gsettings >/dev/null 2>&1; then
+	current=$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)
+	if [[ $current == "'Adwaita'" || $current == "'Adwaita-dark'" || $current == "''" ]]; then
+		gsettings set org.gnome.desktop.interface gtk-theme 'Cream-Chocolate'
+	fi
+fi
+
+if command -v flatpak >/dev/null 2>&1; then
+	# 仅只读放行主题相关目录，不扩大到 HOME 或私人目录。
+	flatpak override --user --filesystem=xdg-config/gtk-4.0:ro \
+		--filesystem=xdg-data/themes:ro \
+		--filesystem=/usr/share/themes:ro 2>/dev/null || true
+fi
+
+printf 'cream-chocolate session init\n' > "$MARKER"

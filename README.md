@@ -224,8 +224,10 @@ Debian trixie arm64（清华镜像），`debootstrap` + QEMU 二阶段 + overlay
 
 ### 定制配置
 
-- dconf：输入源、默认壁纸（HUAWEI）、GNOME Web Bing、Shell 布局与扩展
-  （`services/dconf/db/local.d/`）
+- dconf：输入源、默认壁纸（Cream & Chocolate 柔和，HUAWEI 保留为可选）、
+  GNOME Web Bing、Shell 布局与扩展（`services/dconf/db/local.d/`）
+- 桌面主题：Cream & Chocolate（GNOME 48 移植）+ Grid + Icon Normalizer，
+  详见 [Cream & Chocolate 主题集成](planck-debian/docs/Cream-Chocolate-主题集成.md)
 - ALSA UCM2：`usr/share/alsa/ucm2/Qualcomm/sdm850/`（HUAWEI-PAK_AL09）
 - udev：rmtfs 分区规则（`services/udev/rules.d/99-planck-rmtfs.rules`）
 - 其余：modules-load.d、journald 调试、logind、SSH、flatpak Flathub、GJS OSK

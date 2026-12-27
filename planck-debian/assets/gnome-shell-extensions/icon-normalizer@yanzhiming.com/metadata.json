@@ -1,0 +1,12 @@
+{
+  "uuid": "icon-normalizer@yanzhiming.com",
+  "name": "Icon Normalizer",
+  "description": "Automatically normalizes third-party application icons so they look consistent in the app grid. Debian system apps and user-owned icons are left untouched.",
+  "version": 1,
+  "version-name": "1.0.0",
+  "author": "siem <yan@zhiming.xyz>",
+  "url": "https://cnb.cool/yanzhiming/gnome-extensions/icon-normalizer",
+  "settings-schema": "org.gnome.shell.extensions.icon-normalizer",
+  "gettext-domain": "icon-normalizer",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

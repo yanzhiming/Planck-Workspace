@@ -169,6 +169,8 @@ install -m 0644 "$SERVICES_DIR/dconf/db/local.d/10-planck-epiphany" \
 	"$rootfs/etc/dconf/db/local.d/10-planck-epiphany"
 install -m 0644 "$SERVICES_DIR/dconf/db/local.d/20-planck-wallpaper" \
 	"$rootfs/etc/dconf/db/local.d/20-planck-wallpaper"
+install -m 0644 "$SERVICES_DIR/dconf/db/local.d/22-planck-cream-chocolate" \
+	"$rootfs/etc/dconf/db/local.d/22-planck-cream-chocolate"
 install -m 0644 "$SERVICES_DIR/dconf/db/local.d/30-planck-shell" \
 	"$rootfs/etc/dconf/db/local.d/30-planck-shell"
 install -m 0644 "$SERVICES_DIR/wireplumber/51-planck-audio.conf" \
@@ -183,6 +185,8 @@ if [[ -d $font_source ]]; then
 		chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/fc-cache -f
 	fi
 fi
+"$PROJECT_DIR/scripts/install-cream-chocolate.sh" "$rootfs"
+
 if [[ -x $rootfs/usr/bin/dconf ]]; then
 	chroot "$rootfs" "${CHROOT_QEMU[@]}" /usr/bin/dconf update
 fi

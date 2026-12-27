@@ -1,6 +1,6 @@
 [org/gnome/shell]
-enabled-extensions=['gjsosk@planck', 'app-tray@planck', 'display-rotate@planck']
 disable-user-extensions=false
+enabled-extensions=['gjsosk@planck', 'app-tray@planck', 'display-rotate@planck', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'user-theme@gnome-shell-extensions.gnome.org', 'cream-chocolate@yanzhiming.com', 'icon-normalizer@yanzhiming.com']
 favorite-apps=['org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Rhythmbox3.desktop', 'org.gnome.Showtime.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Evolution.desktop', 'org.gnome.Console.desktop', 'wps-office-prometheus.desktop']
 
 [org/gnome/settings-daemon/plugins/power]

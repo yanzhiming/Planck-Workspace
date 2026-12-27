@@ -30,6 +30,7 @@ gnome-session
 gnome-settings-daemon
 gnome-shell
 gnome-shell-extension-manager
+gnome-shell-extensions
 gnome-system-monitor
 gnome-text-editor
 gnome-weather

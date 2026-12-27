@@ -1,0 +1,12 @@
+[Unit]
+Description=Follow the system color scheme for Cream & Chocolate
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+ConditionPathExists=/usr/share/themes/Cream-Chocolate/gnome-shell/gnome-shell.css
+
+[Service]
+ExecStart=/usr/bin/gjs -m "/usr/local/share/cream-chocolate/theme-mode.mjs"
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
