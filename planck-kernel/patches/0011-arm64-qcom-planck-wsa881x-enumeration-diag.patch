@@ -1,0 +1,163 @@
+From: WorkBuddyCode <workbuddy-code@cnb.cool>
+Subject: [PATCH 0011] arm64: qcom: planck: add WSA881x SoundWire enumeration diagnostics
+
+---
+ drivers/soundwire/qcom.c   | 31 +++++++++++++++++++++++++++++++
+ sound/soc/codecs/wsa881x.c | 35 +++++++++++++++++++++++++++++++
+ 2 files changed, 66 insertions(+)
+
+--- a/drivers/soundwire/qcom.c
++++ b/drivers/soundwire/qcom.c
+@@ -140,6 +140,10 @@
+ #define SWR_OVERFLOW_RETRY_COUNT				30
+ #define SWRM_LINK_STATUS_RETRY_CNT				100
+ 
++static bool swd_diag;
++module_param(swd_diag, bool, 0644);
++MODULE_PARM_DESC(swd_diag, "Log Planck SoundWire enumeration state changes");
++
+ enum {
+ 	MASTER_ID_WSA = 1,
+ 	MASTER_ID_RX,
+@@ -696,6 +700,10 @@
+ 			case SWRM_INTERRUPT_STATUS_CHANGE_ENUM_SLAVE_STATUS:
+ 				dev_dbg_ratelimited(ctrl->dev, "SWR new slave attached\n");
+ 				ctrl->reg_read(ctrl, SWRM_MCP_SLV_STATUS, &slave_status);
++				if (swd_diag)
++					dev_info(ctrl->dev,
++						 "swd_diag: enum IRQ bit=%d slv_status=0x%08x prev=0x%08x\n",
++						 value, slave_status, ctrl->slave_status);
+ 				if (ctrl->slave_status == slave_status) {
+ 					dev_dbg(ctrl->dev, "Slave status not changed %x\n",
+ 						slave_status);
+@@ -703,6 +711,12 @@
+ 					qcom_swrm_get_device_status(ctrl);
+ 					qcom_swrm_enumerate(&ctrl->bus);
+ 					sdw_handle_slave_status(&ctrl->bus, ctrl->status);
++					if (swd_diag)
++						dev_info(ctrl->dev,
++							 "swd_diag: after enqueue slv_status=0x%08x status[1..4]=%u,%u,%u,%u\n",
++							 ctrl->slave_status, ctrl->status[1],
++							 ctrl->status[2], ctrl->status[3],
++							 ctrl->status[4]);
+ 				}
+ 				break;
+ 			case SWRM_INTERRUPT_STATUS_MASTER_CLASH_DET:
+@@ -1611,10 +1625,20 @@
+ 			ret);
+ 		goto err_clk;
+ 	}
++	if (swd_diag)
++		dev_info(dev, "swd_diag: probe version=0x%08x parent=%s regmap=%s\n",
++			 ctrl->version, dev_name(dev->parent),
++			 ctrl->regmap ? "ahb" : "mmio");
+ 
+ 	qcom_swrm_init(ctrl);
+ 	wait_for_completion_timeout(&ctrl->enumeration,
+ 				    msecs_to_jiffies(TIMEOUT_MS));
++	if (swd_diag) {
++		qcom_swrm_get_device_status(ctrl);
++		dev_info(dev, "swd_diag: init slv_status=0x%08x status[1..4]=%u,%u,%u,%u\n",
++			 ctrl->slave_status, ctrl->status[1], ctrl->status[2],
++			 ctrl->status[3], ctrl->status[4]);
++	}
+ 	ret = qcom_swrm_register_dais(ctrl);
+ 	if (ret)
+ 		goto err_master_add;
+@@ -1680,6 +1704,10 @@
+ 		wait_for_completion_timeout(&ctrl->enumeration,
+ 					    msecs_to_jiffies(TIMEOUT_MS));
+ 		qcom_swrm_get_device_status(ctrl);
++		if (swd_diag)
++			dev_info(dev, "swd_diag: resume(no-clk-stop) slv_status=0x%08x status[1..4]=%u,%u,%u,%u\n",
++				 ctrl->slave_status, ctrl->status[1], ctrl->status[2],
++				 ctrl->status[3], ctrl->status[4]);
+ 		sdw_handle_slave_status(&ctrl->bus, ctrl->status);
+ 	} else {
+ 		reset_control_reset(ctrl->audio_cgcr);
+@@ -1713,6 +1741,12 @@
+ 		ret = sdw_bus_exit_clk_stop(&ctrl->bus);
+ 		if (ret < 0)
+ 			dev_err(ctrl->dev, "bus failed to exit clock stop %d\n", ret);
++		if (swd_diag) {
++			qcom_swrm_get_device_status(ctrl);
++			dev_info(dev, "swd_diag: resume(clk-stop) slv_status=0x%08x status[1..4]=%u,%u,%u,%u\n",
++				 ctrl->slave_status, ctrl->status[1], ctrl->status[2],
++				 ctrl->status[3], ctrl->status[4]);
++		}
+ 	}
+ 
+ 	return 0;
+--- a/sound/soc/codecs/wsa881x.c
++++ b/sound/soc/codecs/wsa881x.c
+@@ -199,6 +199,10 @@
+ #define WSA881X_PROBE_TIMEOUT 1000
+ #define WSA881X_AUTOSUSPEND_DELAY_MS 10000
+ 
++static bool swd_diag;
++module_param(swd_diag, bool, 0644);
++MODULE_PARM_DESC(swd_diag, "Log WSA881x shutdown GPIO and runtime PM transitions");
++
+ #define WSA881X_PA_GAIN_TLV(xname, reg, shift, max, invert, tlv_array) \
+ 	SOC_SINGLE_EXT_TLV(xname, reg, shift, max, invert, \
+ 			   snd_soc_get_volsw, wsa881x_put_pa_gain, tlv_array)
+@@ -1068,6 +1072,14 @@
+ {
+ 	struct wsa881x_priv *wsa881x = dev_get_drvdata(&slave->dev);
+ 
++	if (swd_diag)
++		dev_info(&slave->dev,
++			 "swd_diag: update_status=%d dev_num=%u status=%s sd_n=%d rpm=%s\n",
++			 status, slave->dev_num,
++			 status == SDW_SLAVE_ATTACHED ? "ATTACHED" :
++			 (status == SDW_SLAVE_UNATTACHED ? "UNATTACHED" : "ALERT"),
++			 gpiod_get_value(wsa881x->sd_n),
++			 pm_runtime_status_suspended(&slave->dev) ? "suspended" : "active");
+ 	if (status == SDW_SLAVE_ATTACHED && slave->dev_num > 0)
+ 		wsa881x_init(wsa881x);
+ 
+@@ -1152,6 +1164,10 @@
+ 	pdev->prop.scp_int1_mask = SDW_SCP_INT1_BUS_CLASH | SDW_SCP_INT1_PARITY;
+ 	pdev->prop.clk_stop_mode1 = true;
+ 	gpiod_direction_output(wsa881x->sd_n, !wsa881x->sd_n_val);
++	if (swd_diag)
++		dev_info(dev, "swd_diag: probe sd_n_val=%u sd_n_get=%d init_complete=%d\n",
++			 wsa881x->sd_n_val, gpiod_get_value(wsa881x->sd_n),
++			 completion_done(&pdev->initialization_complete));
+ 
+ 	wsa881x->regmap = devm_regmap_init_sdw(pdev, &wsa881x_regmap_config);
+ 	if (IS_ERR(wsa881x->regmap))
+@@ -1175,6 +1191,9 @@
+ 	struct wsa881x_priv *wsa881x = dev_get_drvdata(dev);
+ 
+ 	gpiod_direction_output(wsa881x->sd_n, wsa881x->sd_n_val);
++	if (swd_diag)
++		dev_info(dev, "swd_diag: runtime_suspend sd_n=%d\n",
++			 gpiod_get_value(wsa881x->sd_n));
+ 
+ 	regcache_cache_only(regmap, true);
+ 	regcache_mark_dirty(regmap);
+@@ -1190,14 +1209,22 @@
+ 	unsigned long time;
+ 
+ 	gpiod_direction_output(wsa881x->sd_n, !wsa881x->sd_n_val);
++	if (swd_diag)
++		dev_info(dev, "swd_diag: runtime_resume sd_n=%d init_complete=%d\n",
++			 gpiod_get_value(wsa881x->sd_n),
++			 completion_done(&slave->initialization_complete));
+ 
+ 	time = wait_for_completion_timeout(&slave->initialization_complete,
+ 					   msecs_to_jiffies(WSA881X_PROBE_TIMEOUT));
+ 	if (!time) {
+-		dev_err(dev, "Initialization not complete, timed out\n");
++		dev_err(dev, "Initialization not complete, timed out (probe_timeout=%dms)\n",
++			WSA881X_PROBE_TIMEOUT);
+ 		gpiod_direction_output(wsa881x->sd_n, wsa881x->sd_n_val);
+ 		return -ETIMEDOUT;
+ 	}
++	if (swd_diag)
++		dev_info(dev, "swd_diag: runtime_resume initialized, sd_n=%d\n",
++			 gpiod_get_value(wsa881x->sd_n));
+ 
+ 	regcache_cache_only(regmap, false);
+ 	regcache_sync(regmap);
