@@ -1,84 +1,30 @@
-# CNB 云原生构建流水线配置
-# 语法参考: https://docs.cnb.cool/zh/build/grammar.html
-#
-# 触发规则:
-#   main 分支 push  → 工作区校验流水线(脚本语法与关键输入检查)
-#   任意 tag 推送     → 发布版本流水线(arm64 构建节点原生构建):
-#                       1. 内核源码 + 补丁, 原生编译 arm64 内核并打包
-#                       2. 基础 rootfs(debootstrap 原生 arm64, 无 QEMU)
-#                       3. 基础镜像(12G)
-#                       4. 创建/更新 Release, 上传内核与镜像附件
-#
-# 发布方式: 推送版本 tag, 如
-#   git tag v0.1.0 && git push origin v0.1.0
-
 main:
   push:
-    - name: 工作区校验
-      runner:
-        cpus: 2
-      git:
-        submodules: false
+    github_sync:
+      imports:
+        - https://cnb.cool/yanzhiming/config-vault/-/blob/main/github.yml
       stages:
-        - name: 脚本语法检查
-          script: |
-            set -e
-            failed=0
-            for f in $(find . -name '*.sh' \
-                -not -path './.git/*' -not -path '*/build/*' \
-                -not -path './planck-kernel/src/*'); do
-              if ! bash -n "$f" 2>/dev/null; then
-                echo "syntax error: $f"
-                failed=1
-              fi
-            done
-            echo "syntax check: $([ $failed -eq 0 ] && echo ok || echo failed)"
-            exit $failed
-        - name: 关键输入检查
-          script: |
-            set -e
-            test -f planck-kernel/config/planck-minimal.config
-            test -f planck-kernel/patches/0001-arm64-qcom-add-Huawei-MateBook-E-2019-Planck-support.patch
-            test -f planck-debian/firmware/SHA256SUMS
-            test -f containers/build-env/Dockerfile
-            test -f scripts/ci/build-full.sh
-            echo "inputs: ok"
+        - name: 同步到 GitHub
+          image: tencentcom/git-sync
+          settings:
+            target_url: https://github.com/yanzhiming/Planck-Workspace.git
+            auth_type: https
+            username: ${GITHUB_USERNAME}
+            password: ${GITHUB_TOKEN}
+            force: true
+            push_tags: true
 
-$:
   tag_push:
-    - name: 发布完整镜像
-      runner:
-        tags: cnb:arch:arm64:v8
-        # 8 核: 核时费用约为 16 核的 2/3(下载 30 分钟为网络瓶颈, 降核收益明确)
-        cpus: 8
-      docker:
-        build:
-          dockerfile: containers/build-env/Dockerfile
-          by: containers/build-env/Dockerfile
-          versionBy: containers/build-env/Dockerfile
-        # 跨运行持久缓存(copy-on-write): 内核源码与构建产物。
-        # 内核先编译且最耗时(约 14 分钟), 缓存后重跑直接跳过;
-        # fetch-kernel-src.sh 检测到 src 已存在则跳过 clone,
-        # make 依据 mtime 判定无需重编。
-        volumes:
-          # 内核缓存: copy-on-write(流水线成功后合并, 失败不污染缓存)
-          - /workspace/planck-kernel/src:copy-on-write
-          - /workspace/planck-kernel/build:copy-on-write
-          # 不再挂产物 rw 卷: 附件由构建任务内 upload-attachments.sh 直接
-          # 上传(产物汇总在工作区根 build/release/, 构建任务内全部可见)。
-          # 历史教训: rw 卷挂载点(planck-debian/build/release)与 [6/6] 实际
-          # 写入目录(build/release)错位曾导致 6 个附件全部 skip。
-      git:
-        submodules: false
-      env:
-        KERNEL_VERSION: "6.18.2"
+    github_sync:
+      imports:
+        - https://cnb.cool/yanzhiming/config-vault/-/blob/main/github.yml
       stages:
-        - name: 完整构建(内核+双镜像)
-          script: |
-            set -e
-            bash scripts/ci/build-full.sh
-          # Release 创建/描述/附件全部由构建任务内完成:
-          #   build-full.sh [7/7] 先跑 release-notes.sh 生成描述,
-          #   再跑 upload-attachments.sh 创建 Release + 上传 6 附件。
-          # 不用 git:release 内置任务: 它跑在构建任务之后且会重建
-          # Release, 导致已上传的附件全部丢失(实测 id 变化 + assets 清空)。
+        - name: 同步标签到 GitHub
+          image: tencentcom/git-sync
+          settings:
+            target_url: https://github.com/yanzhiming/Planck-Workspace.git
+            auth_type: https
+            username: ${GITHUB_USERNAME}
+            password: ${GITHUB_TOKEN}
+            force: true
+            push_tags: true
