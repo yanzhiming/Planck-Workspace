@@ -105,7 +105,25 @@ if grep -qE 'filesystems=.*(home|/root|:rw)' "$assets/flatpak/cream-chocolate.ov
 	fail "Flatpak override is too broad"
 fi
 
-for script in "$PROJECT_DIR/scripts/install-cream-chocolate.sh" \
+# 用户会话服务只提供 systemd user unit，不做系统级自动启用（wants 链接 / 系统级 enable-linger）。
+installer="$PROJECT_DIR/scripts/install-cream-chocolate.sh"
+if grep -qE 'graphical-session\.target\.wants|systemctl --user|loginctl enable-linger' "$installer"; then
+	fail "user session service must not be system-level auto-enabled"
+fi
+
+# GDM 资源覆盖必须在 gresource 提取成功后才安装，否则应保留发行版原生登录界面。
+python3 - "$installer" <<'PY' || fail "GDM overlay is not gated by successful gresource extraction"
+import sys
+text = open(sys.argv[1]).read()
+if '&& ! chroot' in text:
+    sys.exit(1)
+gate = text.find('if (( gdm_ready )); then')
+conf = text.find('cream-chocolate-gdm.conf', gate if gate >= 0 else 0)
+assert gate >= 0 and conf > gate
+assert 'gdm_ready=1' in text[:gate]
+PY
+
+for script in "$installer" \
 	"$PROJECT_DIR/services/planck-cream-chocolate-session"; do
 	bash -n "$script" || fail "shell syntax error: $script"
 done

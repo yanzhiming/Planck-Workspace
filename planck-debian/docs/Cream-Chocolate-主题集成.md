@@ -38,15 +38,19 @@ sudo make -C planck-debian rootfs
 - `/usr/share/backgrounds/cream-chocolate/` 与
   `/usr/share/gnome-background-properties/cream-chocolate.xml`：两组原版壁纸，
   默认柔和系列；HUAWEI 壁纸保留为可选项；
-- `/usr/local/share/cream-chocolate/gdm/` 与
-  `/etc/systemd/user/org.gnome.Shell@gdm.service.d/cream-chocolate.conf`：
-  基于本机 GNOME 48 自带 gresource 生成锁屏/GDM 深色样式覆盖；
-- `/usr/share/gdm/.../cream-chocolate-color-scheme.desktop`：登录界面固定深色；
+- `/usr/local/share/cream-chocolate/gdm/`、
+  `/etc/systemd/user/org.gnome.Shell@gdm.service.d/cream-chocolate.conf` 与
+  `/usr/share/gdm/.../cream-chocolate-color-scheme.desktop`：仅当 rootfs 内
+  `gresource` 成功提取 GNOME 48 自带浅/深基础样式时才生成深色覆盖并启用
+  `G_RESOURCE_OVERLAYS`；任一资源缺失即完全不安装，保证原生 GDM 回退；
 - `/usr/local/share/flatpak/overrides/cream-chocolate`：只读放行
   `xdg-config/gtk-4.0`、`xdg-data/themes`、`/usr/share/themes`；
 - `/usr/lib/systemd/user/cream-chocolate.service`：只跟随系统 `color-scheme`；
 - `/usr/lib/systemd/user/planck-cream-chocolate-session.service`：登录后写用户级
   `gtk-4.0/gtk.css` 导入、首次启用、Flatpak 授权。
+- 两个服务都只安装 unit 文件，不创建 `/etc/systemd/user/*.wants/` 系统级启用
+  链接，也不调用 `systemctl --user` / `loginctl enable-linger`；由用户在会话内
+  按需 `systemctl --user enable --now ...`。
 
 不直接在 rootfs 阶段运行上游 `install.sh`，也不依赖正在运行的 GNOME、D-Bus 或
 `systemctl --user`。
@@ -71,7 +75,8 @@ sudo make -C planck-debian rootfs
    `~/.local/share/icons/hicolor` 图标；生成文件带桌面 ID 后缀，缓存与备份都在
    用户目录。
 5. **高对比度与安全回退**：GDM 只覆盖普通浅/深色资源，不影响
-   `gnome-shell-high-contrast.css`；`gresource` 不可用时保留发行版原生样式。
+   `gnome-shell-high-contrast.css`；`gresource` 或所需样式资源不可用时，不安装
+   任何 `G_RESOURCE_OVERLAYS`、autostart 与颜色方案脚本，保留发行版原生登录界面。
 
 ## 离线校验（云端可执行）
 
@@ -86,6 +91,8 @@ dconf 默认值、GDM/Flatpak 权限边界；在装有 `glib-compile-schemas`/`m
 工具，对应编译在 rootfs 构建期的 arm64 节点完成）。
 
 此外可在模拟 rootfs 上离线执行安装脚本，验证系统级资源布局与锁屏/GDM 覆盖生成：
+`gresource` 缺失或提取失败时只打印 warn，不安装 GDM 覆盖相关文件，也不创建
+systemd user 的自动启用链接。
 
 ```bash
 ROOTFS_DIR=/tmp/planck-sim CHROOT_QEMU_CMD=""   bash -c 'source planck-debian/scripts/common.sh; bash planck-debian/scripts/install-cream-chocolate.sh /tmp/planck-sim'
@@ -117,7 +124,10 @@ arm64 节点实际跑通。
 4. 移除用户样式导入：删除 `~/.config/gtk-4.0/gtk.css` 中的 `adaptive.css` 行。
 5. 系统级彻底移除：删除 `/usr/share/themes/Cream-Chocolate*`、
    `/usr/local/share/cream-chocolate/`、`/etc/systemd/user/org.gnome.Shell@gdm.service.d/cream-chocolate.conf`、
-   上述两枚系统扩展目录与壁纸文件，以及对应的 systemd user 单元后注销重登。
+   `/usr/share/gdm/autostart/LoginWindow/cream-chocolate-color-scheme.desktop`、
+   `/usr/share/gdm/greeter/autostart/cream-chocolate-color-scheme.desktop`、
+   上述两枚系统扩展目录与壁纸文件，以及 `/usr/lib/systemd/user/` 下对应的两个
+   user unit 后注销重登。
 
 用户停用主题后，`cream-chocolate.service` 只在当前主题仍是
 `Cream-Chocolate`/`Cream-Chocolate-Dark` 时同步，不会把用户强行改回。

@@ -24,10 +24,7 @@ install -d "$rootfs/usr/share/themes" \
 	"$rootfs/usr/local/share/cream-chocolate" \
 	"$rootfs/usr/local/share/cream-chocolate/gdm" \
 	"$rootfs/usr/local/share/flatpak/overrides" \
-	"$rootfs/usr/libexec" \
-	"$rootfs/etc/systemd/user/org.gnome.Shell@gdm.service.d" \
-	"$rootfs/usr/share/gdm/autostart/LoginWindow" \
-	"$rootfs/usr/share/gdm/greeter/autostart"
+	"$rootfs/usr/libexec"
 
 # 1. 主题资源（/usr/share/themes），附加 GNOME 48 兼容覆盖。
 for theme in Cream-Chocolate Cream-Chocolate-Dark; do
@@ -45,25 +42,38 @@ done
 # 2. GNOME Shell 主题资源覆盖：读取发行版自带 gresource 的浅/深基础样式，
 #    追加主题样式，使锁屏（unlock-dialog 模式）与登录界面也能保持主题外观。
 # 在 rootfs 内直接生成：gresource 读取本系统的主题资源。
-if [[ -x $rootfs/usr/bin/gresource ]] && ! chroot "$rootfs" "${CHROOT_QEMU[@]}" /bin/sh -c '
+# 只有 gresource 与实际样式资源都可用时才生成覆盖；任一失败即彻底跳过，
+# 保证 GDM/锁屏保留发行版原生样式（含高对比度与安全回退）。
+gdm_ready=0
+if [[ -x $rootfs/usr/bin/gresource ]]; then
+	rm -f "$rootfs"/usr/local/share/cream-chocolate/gdm/gnome-shell-*.css
+	if chroot "$rootfs" "${CHROOT_QEMU[@]}" /bin/sh -c '
 set -eu
 gresource=/usr/share/gnome-shell/gnome-shell-theme.gresource
 out_dir=/usr/local/share/cream-chocolate/gdm
 for variant in light dark; do
   base=$(gresource extract "$gresource" "/org/gnome/shell/theme/gnome-shell-$variant.css")
   theme=Cream-Chocolate
-  [ "$variant" = dark ] && theme=Cream-Chocolate-Dark
+  if [ "$variant" = dark ]; then
+    theme=Cream-Chocolate-Dark
+  fi
+  css="/usr/share/themes/$theme/gnome-shell/gnome-shell.css"
+  [ -s "$css" ] || exit 1
+  if [ "$variant" = dark ]; then
+    [ -s "/usr/share/themes/$theme/gnome-shell/gdm.css" ] || exit 1
+  fi
   printf "%s\n" "$base" > "$out_dir/gnome-shell-$variant.css"
-  cat "/usr/share/themes/$theme/gnome-shell/gnome-shell.css" >> "$out_dir/gnome-shell-$variant.css"
+  cat "$css" >> "$out_dir/gnome-shell-$variant.css"
   if [ "$variant" = dark ]; then
     cat "/usr/share/themes/$theme/gnome-shell/gdm.css" >> "$out_dir/gnome-shell-dark.css"
   fi
 done
 '; then
-	# gresource 不可用时保留原生回退，不覆盖系统 gresource
-	printf 'warn: gresource extraction failed; keeping stock Shell/GDM styles\n' >&2
-else
-	install -m 0644 "$assets/session/cream-chocolate-gdm.conf" \
+		gdm_ready=1
+	fi
+fi
+if (( gdm_ready )); then
+	install -Dm0644 "$assets/session/cream-chocolate-gdm.conf" \
 		"$rootfs/etc/systemd/user/org.gnome.Shell@gdm.service.d/cream-chocolate.conf"
 	install -Dm644 "$assets/session/gdm-color-scheme.desktop" \
 		"$rootfs/usr/share/gdm/autostart/LoginWindow/cream-chocolate-color-scheme.desktop"
@@ -71,32 +81,24 @@ else
 		"$rootfs/usr/share/gdm/greeter/autostart/cream-chocolate-color-scheme.desktop"
 	install -Dm0755 "$assets/session/gdm-color-scheme.sh" \
 		"$rootfs/usr/local/share/cream-chocolate/gdm/set-color-scheme.sh"
+else
+	# gresource 或所需样式资源不可用时保留原生回退，不写 GDM 覆盖
+	printf 'warn: gresource extraction failed; keeping stock Shell/GDM styles\n' >&2
 fi
 
-# 3. 用户会话跟随服务（仅同步系统 color-scheme，不强制覆盖用户手动选择）
+# 3. 用户会话跟随服务：只提供 systemd user unit，不创建系统级 enable 链接，
+#    由用户在会话内按需启用。
 install -Dm0644 "$assets/session/theme-mode.mjs" \
 	"$rootfs/usr/local/share/cream-chocolate/theme-mode.mjs"
 install -Dm0644 "$assets/session/cream-chocolate.service" \
-	"$rootfs/usr/lib/systemd/user/cream-chocolate.service" 2>/dev/null ||
-	install -Dm0644 "$assets/session/cream-chocolate.service" \
-		"$rootfs/etc/systemd/user/cream-chocolate.service"
-install -d "$rootfs/etc/systemd/user/graphical-session.target.wants"
-ln -sfn /usr/lib/systemd/user/cream-chocolate.service \
-	"$rootfs/etc/systemd/user/graphical-session.target.wants/cream-chocolate.service" 2>/dev/null ||
-	ln -sfn /etc/systemd/user/cream-chocolate.service \
-		"$rootfs/etc/systemd/user/graphical-session.target.wants/cream-chocolate.service"
+	"$rootfs/usr/lib/systemd/user/cream-chocolate.service"
 
-# 4. 登录后用户会话初始化（用户级 gtk.css 导入、首次启用、Flatpak 只读授权）
+# 4. 登录后用户会话初始化工具与 systemd user unit（用户级 gtk.css 导入、首次启用、
+#    Flatpak 只读授权）；同样不做系统级自动启用。
 install -Dm0755 "$PROJECT_DIR/services/planck-cream-chocolate-session" \
 	"$rootfs/usr/libexec/planck-cream-chocolate-session"
 install -Dm0644 "$PROJECT_DIR/services/planck-cream-chocolate-session.service" \
-	"$rootfs/usr/lib/systemd/user/planck-cream-chocolate-session.service" 2>/dev/null ||
-	install -Dm0644 "$PROJECT_DIR/services/planck-cream-chocolate-session.service" \
-		"$rootfs/etc/systemd/user/planck-cream-chocolate-session.service"
-ln -sfn /usr/lib/systemd/user/planck-cream-chocolate-session.service \
-	"$rootfs/etc/systemd/user/graphical-session.target.wants/planck-cream-chocolate-session.service" 2>/dev/null ||
-	ln -sfn /etc/systemd/user/planck-cream-chocolate-session.service \
-		"$rootfs/etc/systemd/user/graphical-session.target.wants/planck-cream-chocolate-session.service"
+	"$rootfs/usr/lib/systemd/user/planck-cream-chocolate-session.service"
 
 # 5. Flatpak 全局最小只读授权
 install -Dm0644 "$assets/flatpak/cream-chocolate.override" \

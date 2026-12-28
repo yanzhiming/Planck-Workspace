@@ -23,8 +23,9 @@
   追加到两套主题样式末尾，保持浅/深一致，不改动 `Cream-Chocolate-Dark`。
 - `session/cream-chocolate.service`：ExecStart 指向系统路径
   `/usr/local/share/cream-chocolate/theme-mode.mjs`，避免 `%E` 依赖家目录展开；
-  开机主题存在时才运行。该服务只跟随系统 `color-scheme`，用户手动切换主题后
+  主题存在时才运行。该服务只跟随系统 `color-scheme`，用户手动切换主题后
   不会被强制改回（仅当当前值仍属于 Cream/Chocolate 两套时才自动同步）。
+  只安装 systemd user unit，不做系统级自动启用。
 - `session/cream-chocolate-gdm.conf` / `gdm-color-scheme.*`：GDM 固定深色资源
   覆盖，高对比度模式保持发行版样式与原生安全回退路径。
 - `planck-wallpapers.xml` / `wallpapers/`：两组原版壁纸，浅色与深色分别对应
@@ -65,4 +66,5 @@
    `/usr/share/gnome-shell/extensions/cream-chocolate@yanzhiming.com`、
    `/usr/share/gnome-shell/extensions/icon-normalizer@yanzhiming.com`、
    `/usr/share/backgrounds/cream-chocolate/` 及
-   `~/.config/systemd/user/cream-chocolate.service` 后注销重登。
+   `/usr/lib/systemd/user/cream-chocolate.service` 与
+   `/usr/lib/systemd/user/planck-cream-chocolate-session.service` 后注销重登。
