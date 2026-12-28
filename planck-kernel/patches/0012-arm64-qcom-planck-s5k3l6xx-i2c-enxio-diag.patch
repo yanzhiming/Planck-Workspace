@@ -1,0 +1,41 @@
+From: WorkBuddyCode <workbuddy-code@cnb.cool>
+Subject: [PATCH 0012] arm64: qcom: planck: log S5K3L6XX power/clock state before I2C probe
+
+---
+ drivers/media/i2c/s5k3l6xx.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+--- a/drivers/media/i2c/s5k3l6xx.c
++++ b/drivers/media/i2c/s5k3l6xx.c
+@@ -1452,6 +1452,7 @@
+ 	unsigned long mclk_freq;
+ 	struct s5k3l6xx_read_result test;
+ 	struct dentry *d;
++	struct regulator *reg;
+ 
+ 	state = devm_kzalloc(&c->dev, sizeof(*state), GFP_KERNEL);
+ 	if (!state)
+@@ -1501,6 +1502,23 @@
+ 		goto err_me;
+ 	}
+ 
++	/* Planck: log the actual supply/MCLK/CCI bus state before the first
++	 * I2C transfer, so that an ENXIO (-6) can be attributed to a missing
++	 * rail, clock, reset or CCI bus rather than guessed.
++	 */
++	for (i = 0; i < S5K3L6XX_NUM_SUPPLIES; i++) {
++		reg = state->supplies[i].consumer;
++		dev_info(&c->dev,
++			 "planck-cam-diag: supply %s enabled=%d voltage=%d\n",
++			 s5k3l6xx_supply_names[i],
++			 reg ? regulator_is_enabled(reg) : -1,
++			 reg ? regulator_get_voltage(reg) : -1);
++	}
++	dev_info(&c->dev,
++		 "planck-cam-diag: adapter=%s addr=0x%02x mclk=%luHz rst=%d\n",
++		 c->adapter->name, c->addr, clk_get_rate(state->clock),
++		 gpiod_get_value_cansleep(state->rst_gpio));
++
+ 	ret = s5k3l6xx_power_on(state);
+ 	if (ret < 0) {
+ 		pr_err("s5k3l6xx_power_on: failed");
