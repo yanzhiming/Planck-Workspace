@@ -1,0 +1,19 @@
+[org/gnome/desktop/interface]
+color-scheme='default'
+gtk-theme='Cream-Chocolate'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/cream-chocolate/cream-chocolate-soft-light.png'
+picture-uri-dark='file:///usr/share/backgrounds/cream-chocolate/cream-chocolate-soft-dark.png'
+picture-options='zoom'
+
+[org/gnome/shell]
+disable-user-extensions=false
+enabled-extensions=['gjsosk@planck', 'app-tray@planck', 'display-rotate@planck', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'user-theme@gnome-shell-extensions.gnome.org', 'cream-chocolate@yanzhiming.com', 'icon-normalizer@yanzhiming.com']
+
+[org/gnome/shell/extensions/user-theme]
+name='Cream-Chocolate'
+
+[org/gnome/shell/extensions/icon-normalizer]
+enabled=true
+target-ratio=0.88

@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* Planck GNOME 48 兼容覆盖：只补充 GNOME 48 与其他版本共有的选择器，
+   不改动上游 51 生成的 CSS；浅/深两套共用同一份覆盖。 */
+
+/* GNOME 48/51 Shell 资源中都存在 calendar-today.svg。
+   浅色主题改用力士主题自带的浅色日历事件点资源，避免资源找不到。 */
+.calendar .calendar-day.calendar-day-with-events {
+  background-image: url("resource:///org/gnome/shell/theme/calendar-today.svg");
+}
+.calendar .calendar-day.calendar-today.calendar-day-with-events {
+  background-image: url("resource:///org/gnome/shell/theme/calendar-today.svg") !important;
+}
+
+/* GNOME 48 顶部面板菜单/通知与快捷设置共用 popup-menu-content，
+   补回圆角与边框，保持与 51 一致的悬浮菜单视觉。 */
+.popup-menu-boxpointer.panel-menu .quick-settings,
+.panel-menu > .popup-menu-boxpointer .quick-settings {
+  border-radius: 0 0 18px 18px;
+}

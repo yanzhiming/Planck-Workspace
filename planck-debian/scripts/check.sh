@@ -43,5 +43,7 @@ for source in \
 	[[ -f $PROJECT_DIR/$source ]] || die "project input is missing: $source"
 done
 
+"$PROJECT_DIR/scripts/check-cream-chocolate.sh"
+
 printf 'project: %s\nkernel:  %s (%s)\ninputs:  ok\n' \
 	"$PROJECT_DIR" "$KERNEL_ARTIFACTS" "$release"

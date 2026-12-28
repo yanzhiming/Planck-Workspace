@@ -1,0 +1,2429 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 由 build.sh 生成，调色请编辑 src/_palette.scss。 */
+/* switch 的圆点。浅色下不能用 $text：正文色是巧克力 #302822，
+   放在几乎全白的轨道上对比过强、很突兀。libadwaita 用
+   color-mix(in srgb, white 80%, var(--view-bg-color))，这里按同一公式
+   预先算成实色（GTK 3 不认 color-mix）。深色保持 $cream 不变。 */
+/* 禁用态的圆点。GTK 3 没有 filter: Opacity，只能给实色；用 $disabled 的话
+   浅色下会比启用态的白色圆点还深、还显眼，所以往 $knob 方向收浅。
+   深色保持 $disabled 不变。 */
+/* 锁屏和 GDM 登录界面恒定深底，警告色不能跟着变体走：浅色端的琥珀压在壁纸上
+   几乎看不见。这里固定取深色端的琥珀，深色变体的 $warning 直接复用它。 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 由 build.sh 生成，调色请编辑 src/_palette.scss。 */
+/* 顶栏与概览 */
+#panel {
+  background-color: #302822;
+  /* 底部细线试过用 inset 0 -1px 0 0 $line 画（自带主题是 -0.5px），实机看着
+     像一道阴影、不够干净，已按用户反馈去掉。 */
+  box-shadow: none;
+}
+
+#panel .panel-button,
+#panel:overview .panel-button,
+#panel.unlock-screen .panel-button {
+  color: #F8F3E8;
+}
+#panel .panel-button:hover, #panel .panel-button:focus,
+#panel:overview .panel-button:hover,
+#panel:overview .panel-button:focus,
+#panel.unlock-screen .panel-button:hover,
+#panel.unlock-screen .panel-button:focus {
+  box-shadow: inset 0 0 0 100px rgba(248, 243, 232, 0.1);
+}
+#panel .panel-button:active, #panel .panel-button:checked, #panel .panel-button:active:hover, #panel .panel-button:checked:hover,
+#panel:overview .panel-button:active,
+#panel:overview .panel-button:checked,
+#panel:overview .panel-button:active:hover,
+#panel:overview .panel-button:checked:hover,
+#panel.unlock-screen .panel-button:active,
+#panel.unlock-screen .panel-button:checked,
+#panel.unlock-screen .panel-button:active:hover,
+#panel.unlock-screen .panel-button:checked:hover {
+  box-shadow: inset 0 0 0 100px rgba(248, 243, 232, 0.14);
+}
+#panel .panel-button.screen-recording-indicator, #panel .panel-button.screen-sharing-indicator,
+#panel:overview .panel-button.screen-recording-indicator,
+#panel:overview .panel-button.screen-sharing-indicator,
+#panel.unlock-screen .panel-button.screen-recording-indicator,
+#panel.unlock-screen .panel-button.screen-sharing-indicator {
+  color: #F8F3E8;
+}
+#panel .panel-button,
+#panel:overview .panel-button,
+#panel.unlock-screen .panel-button {
+  /* 自带主题的 #panel .panel-button.clock-display 是 1-2-0，压过上面的
+     #panel .panel-button（1-1-0）：文字变成 #222226，外层按钮还会再叠一层
+     rgba(34,34,38,0.17) 的悬浮阴影，和内层 .clock 的 $hover 叠成双重变暗。
+     这里按同样的特异性把外层压回主题色，悬浮反馈只留内层 .clock 一层。 */
+}
+#panel .panel-button.clock-display,
+#panel:overview .panel-button.clock-display,
+#panel.unlock-screen .panel-button.clock-display {
+  color: #F8F3E8;
+}
+#panel .panel-button.clock-display:hover, #panel .panel-button.clock-display:focus,
+#panel:overview .panel-button.clock-display:hover,
+#panel:overview .panel-button.clock-display:focus,
+#panel.unlock-screen .panel-button.clock-display:hover,
+#panel.unlock-screen .panel-button.clock-display:focus {
+  box-shadow: none;
+}
+#panel .panel-button.clock-display:active, #panel .panel-button.clock-display:checked, #panel .panel-button.clock-display:active:hover, #panel .panel-button.clock-display:checked:hover,
+#panel:overview .panel-button.clock-display:active,
+#panel:overview .panel-button.clock-display:checked,
+#panel:overview .panel-button.clock-display:active:hover,
+#panel:overview .panel-button.clock-display:checked:hover,
+#panel.unlock-screen .panel-button.clock-display:active,
+#panel.unlock-screen .panel-button.clock-display:checked,
+#panel.unlock-screen .panel-button.clock-display:active:hover,
+#panel.unlock-screen .panel-button.clock-display:checked:hover {
+  box-shadow: none;
+}
+#panel .panel-button.clock-display:hover .clock, #panel .panel-button.clock-display:focus .clock,
+#panel:overview .panel-button.clock-display:hover .clock,
+#panel:overview .panel-button.clock-display:focus .clock,
+#panel.unlock-screen .panel-button.clock-display:hover .clock,
+#panel.unlock-screen .panel-button.clock-display:focus .clock {
+  box-shadow: inset 0 0 0 100px rgba(248, 243, 232, 0.1);
+}
+#panel .panel-button.clock-display:active .clock, #panel .panel-button.clock-display:checked .clock, #panel .panel-button.clock-display:active .clock:hover, #panel .panel-button.clock-display:checked .clock:hover,
+#panel:overview .panel-button.clock-display:active .clock,
+#panel:overview .panel-button.clock-display:checked .clock,
+#panel:overview .panel-button.clock-display:active .clock:hover,
+#panel:overview .panel-button.clock-display:checked .clock:hover,
+#panel.unlock-screen .panel-button.clock-display:active .clock,
+#panel.unlock-screen .panel-button.clock-display:checked .clock,
+#panel.unlock-screen .panel-button.clock-display:active .clock:hover,
+#panel.unlock-screen .panel-button.clock-display:checked .clock:hover {
+  box-shadow: inset 0 0 0 100px rgba(248, 243, 232, 0.14);
+}
+
+#panel #panelActivities .workspace-dot,
+#panel:overview #panelActivities .workspace-dot {
+  background-color: #F8F3E8;
+}
+
+#overviewGroup {
+  background-color: #302822;
+}
+
+.apps-scroll-view {
+  background-color: transparent;
+  background-image: none;
+}
+.apps-scroll-view .overview-tile {
+  transition-duration: 160ms;
+}
+
+.cream-chocolate-app-grid {
+  color: rgba(248, 243, 232, 0.085);
+  transition-duration: 160ms;
+  -cell-hover-color: rgba(248, 243, 232, 0.1);
+  -cell-pressed-color: rgba(248, 243, 232, 0.14);
+}
+
+.cream-chocolate-full-cell-hover .apps-scroll-view .overview-tile {
+  border-radius: 0;
+}
+.cream-chocolate-full-cell-hover .apps-scroll-view .overview-tile:hover, .cream-chocolate-full-cell-hover .apps-scroll-view .overview-tile:hover:active {
+  background-color: transparent;
+}
+
+/* 应用网格、文件夹、Dash 与工作区 */
+.app-folder-dialog {
+  background-color: rgb(54, 46, 40);
+  border: 1px solid rgba(248, 243, 232, 0.14);
+  border-radius: 18px;
+  box-shadow: none;
+  color: #F8F3E8;
+}
+.app-folder-dialog .apps-scroll-view {
+  background-color: transparent;
+}
+
+#dash .dash-background {
+  background-color: #302822;
+  box-shadow: none;
+}
+
+/* 拖动时 DND 会把磁贴重新挂到 Main.uiGroup（dnd.js），祖先选择器全部失效，
+   所以这里只能用不带祖先的规则：应用网格、文件夹对话框、搜索结果和拖动浮层共用。
+   .app-folder 在默认主题里是带底色的凸起磁贴，必须一并覆盖。 */
+.overview-tile,
+.app-folder,
+.grid-search-result,
+.search-provider-icon,
+.list-search-result {
+  background-color: transparent;
+  color: #F8F3E8;
+}
+.overview-tile:hover,
+.app-folder:hover,
+.grid-search-result:hover,
+.search-provider-icon:hover,
+.list-search-result:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+.overview-tile:active, .overview-tile:checked, .overview-tile:selected,
+.app-folder:active,
+.app-folder:checked,
+.app-folder:selected,
+.grid-search-result:active,
+.grid-search-result:checked,
+.grid-search-result:selected,
+.search-provider-icon:active,
+.search-provider-icon:checked,
+.search-provider-icon:selected,
+.list-search-result:active,
+.list-search-result:checked,
+.list-search-result:selected {
+  background-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+.overview-tile:focus,
+.app-folder:focus,
+.grid-search-result:focus,
+.search-provider-icon:focus,
+.list-search-result:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.overview-tile:insensitive,
+.app-folder:insensitive,
+.grid-search-result:insensitive,
+.search-provider-icon:insensitive,
+.list-search-result:insensitive {
+  background-color: transparent;
+  color: rgb(160, 154, 145);
+}
+
+#dash .dash-item-container .overview-tile, #dash .dash-item-container .show-apps, #dash .dash-item-container .grid-search-result {
+  /* Dash 的反馈画在 .overview-icon 上，磁贴本身不画底色。 */
+}
+#dash .dash-item-container .overview-tile, #dash .dash-item-container .overview-tile:hover, #dash .dash-item-container .overview-tile:active, #dash .dash-item-container .overview-tile:checked, #dash .dash-item-container .overview-tile:selected, #dash .dash-item-container .show-apps, #dash .dash-item-container .show-apps:hover, #dash .dash-item-container .show-apps:active, #dash .dash-item-container .show-apps:checked, #dash .dash-item-container .show-apps:selected, #dash .dash-item-container .grid-search-result, #dash .dash-item-container .grid-search-result:hover, #dash .dash-item-container .grid-search-result:active, #dash .dash-item-container .grid-search-result:checked, #dash .dash-item-container .grid-search-result:selected {
+  background-color: transparent;
+}
+#dash .dash-item-container .overview-tile:focus, #dash .dash-item-container .show-apps:focus, #dash .dash-item-container .grid-search-result:focus {
+  box-shadow: none;
+}
+#dash .dash-item-container .overview-tile, #dash .dash-item-container .show-apps, #dash .dash-item-container .grid-search-result {
+  /* 自带主题给 .overview-icon 的各状态都写了 color: #fafafb（近白），
+     特异性 1-4-0，只覆盖 background-color 会留下近白图标压在浅色悬浮底上。
+     这里每个状态都把 color 一起压回正文色。 */
+}
+#dash .dash-item-container .overview-tile .overview-icon, #dash .dash-item-container .show-apps .overview-icon, #dash .dash-item-container .grid-search-result .overview-icon {
+  background-color: transparent;
+  color: #F8F3E8;
+}
+#dash .dash-item-container .overview-tile:hover .overview-icon, #dash .dash-item-container .show-apps:hover .overview-icon, #dash .dash-item-container .grid-search-result:hover .overview-icon {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+#dash .dash-item-container .overview-tile:active .overview-icon, #dash .dash-item-container .overview-tile:checked .overview-icon, #dash .dash-item-container .show-apps:active .overview-icon, #dash .dash-item-container .show-apps:checked .overview-icon, #dash .dash-item-container .grid-search-result:active .overview-icon, #dash .dash-item-container .grid-search-result:checked .overview-icon {
+  background-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+#dash .dash-item-container .overview-tile:focus .overview-icon, #dash .dash-item-container .show-apps:focus .overview-icon, #dash .dash-item-container .grid-search-result:focus .overview-icon {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+  color: #F8F3E8;
+}
+
+.app-grid-running-dot,
+#dash .app-grid-running-dot {
+  background-color: #E2CCB0;
+}
+
+#dash .dash-separator {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+
+.page-indicator .page-indicator-icon {
+  background-color: #E2CCB0;
+}
+.page-indicator:hover .page-indicator-icon, .page-indicator:focus .page-indicator-icon {
+  background-color: #F8F3E8;
+}
+
+.page-navigation-hint.dnd {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+.page-navigation-hint.next:ltr, .page-navigation-hint.previous:rtl {
+  background-gradient-start: rgba(248, 243, 232, 0.03);
+}
+.page-navigation-hint.previous:ltr, .page-navigation-hint.next:rtl {
+  background-gradient-end: rgba(248, 243, 232, 0.03);
+}
+
+.workspace-thumbnails .workspace-thumbnail {
+  background-color: rgb(62, 54, 48);
+}
+
+.workspace-thumbnail-indicator {
+  border-color: #E2CCB0;
+}
+
+.system-action-icon {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+
+/* 搜索与文本输入 */
+#overviewGroup .search-statustext,
+#searchResults .list-search-result-description,
+#searchResults .list-search-provider-details {
+  color: rgb(192, 186, 177);
+}
+
+.search-section-content {
+  background-color: rgb(54, 46, 40);
+  border-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+
+.search-entry,
+.app-folder-dialog .folder-name-container .folder-name-entry,
+.modal-dialog StEntry {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+  caret-color: #F8F3E8;
+  selection-background-color: rgb(105, 92, 79);
+  selected-color: #F8F3E8;
+}
+.search-entry:hover,
+.app-folder-dialog .folder-name-container .folder-name-entry:hover,
+.modal-dialog StEntry:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.search-entry:focus,
+.app-folder-dialog .folder-name-container .folder-name-entry:focus,
+.modal-dialog StEntry:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.search-entry StLabel.hint-text, .search-entry .search-entry-icon,
+.app-folder-dialog .folder-name-container .folder-name-entry StLabel.hint-text,
+.app-folder-dialog .folder-name-container .folder-name-entry .search-entry-icon,
+.modal-dialog StEntry StLabel.hint-text,
+.modal-dialog StEntry .search-entry-icon {
+  color: rgb(192, 186, 177);
+}
+
+/* 弹出菜单、输入法候选与分隔线 */
+.popup-menu,
+.popup-menu-content,
+.candidate-popup-content {
+  color: #F8F3E8;
+}
+
+.popup-menu-content,
+.candidate-popup-content {
+  background-color: #302822;
+  border-color: rgba(248, 243, 232, 0.14);
+}
+
+/* 顶栏面板菜单：贴住顶栏并去掉顶部圆角、上边框和阴影。
+   快捷设置、通知/日历、顶栏菜单三者是**同一个 actor**：PopupMenu 的 box 带
+   popup-menu-content，quickSettings.js / dateMenu.js 再往同一个 box 上加
+   quick-settings / datemenu-popover（不是子节点）。所以边框只有一个来源 ——
+   .popup-menu-content 的 border。
+   试过「去边框改用投影」，实机观感不如一条细边线，已按用户反馈回退。 */
+.popup-menu-boxpointer.panel-menu .popup-menu-content,
+.panel-menu > .popup-menu-boxpointer .popup-menu-content {
+  border-radius: 0 0 20px 20px;
+  border-top-width: 0;
+  box-shadow: none;
+}
+
+.popup-menu-boxpointer.panel-menu,
+.panel-menu > .popup-menu-boxpointer {
+  -boxpointer-gap: 0px;
+  -arrow-rise: 0px;
+}
+
+/* 快捷设置和通知/日历面板在 .popup-menu-content 之上还各自带一个类，
+   只覆盖圆角和去掉顶边。 */
+.popup-menu-boxpointer.panel-menu .quick-settings,
+.panel-menu > .popup-menu-boxpointer .quick-settings {
+  border-radius: 0 0 36px 36px;
+  border-top-width: 0;
+}
+
+.popup-menu-boxpointer.panel-menu .datemenu-popover,
+.panel-menu > .popup-menu-boxpointer .datemenu-popover {
+  border-radius: 0 0 30px 30px;
+  border-top-width: 0;
+}
+
+.notification-banner {
+  margin-top: 0;
+  border-radius: 0 0 16px 16px;
+  box-shadow: none;
+}
+
+.popup-sub-menu {
+  background-color: rgb(62, 54, 48);
+  color: #F8F3E8;
+}
+
+.popup-menu-item,
+.popup-sub-menu .popup-menu-item {
+  color: #F8F3E8;
+}
+.popup-menu-item:hover, .popup-menu-item:selected, .popup-menu-item:focus,
+.popup-sub-menu .popup-menu-item:hover,
+.popup-sub-menu .popup-menu-item:selected,
+.popup-sub-menu .popup-menu-item:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+  box-shadow: none !important;
+  color: #F8F3E8;
+}
+.popup-menu-item:active, .popup-menu-item:checked,
+.popup-sub-menu .popup-menu-item:active,
+.popup-sub-menu .popup-menu-item:checked {
+  background-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+.popup-menu-item:insensitive,
+.popup-sub-menu .popup-menu-item:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+.candidate-box {
+  color: #F8F3E8;
+}
+.candidate-box:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+.candidate-box:active, .candidate-box:checked {
+  background-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+.candidate-box:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.candidate-box:insensitive {
+  color: rgb(160, 154, 145);
+}
+.candidate-box:selected {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+
+.popup-inactive-menu-item {
+  color: #F8F3E8;
+}
+
+.popup-inactive-menu-item:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+.candidate-index {
+  color: rgb(192, 186, 177);
+}
+
+.popup-separator-menu-item .popup-separator-menu-item-separator,
+.popup-sub-menu .popup-separator-menu-item .popup-separator-menu-item-separator {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+
+/* 日历、通知与卡片 */
+.calendar, .datemenu-today-button {
+  background-color: transparent;
+  box-shadow: none;
+  color: #F8F3E8;
+  border-color: transparent;
+}
+
+.events-button,
+.world-clocks-button,
+.weather-button,
+.message,
+.quick-toggle-menu {
+  background-color: rgb(54, 46, 40);
+  color: #F8F3E8;
+  border-color: rgba(248, 243, 232, 0.14);
+}
+
+.message:second-in-stack {
+  background-color: #302822;
+}
+
+.message:lower-in-stack {
+  background-color: rgb(62, 54, 48);
+  border-color: rgba(248, 243, 232, 0.14);
+}
+
+/* 通知、事件、时钟、天气与快捷设置菜单卡片的悬浮和按下反馈。
+   默认主题给这些卡片的是 st-darken 4% / 9%，这里统一成主题的悬停色。
+   必须写在 :second-in-stack / :lower-in-stack 之后：同优先级时后写的生效。 */
+.quick-toggle-menu:hover,
+.events-button:hover,
+.world-clocks-button:hover,
+.weather-button:hover,
+.datemenu-today-button:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+.quick-toggle-menu:active,
+.events-button:active,
+.world-clocks-button:active,
+.weather-button:active,
+.datemenu-today-button:active {
+  background-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+.quick-toggle-menu:focus,
+.events-button:focus,
+.world-clocks-button:focus,
+.weather-button:focus,
+.datemenu-today-button:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.quick-toggle-menu:insensitive,
+.events-button:insensitive,
+.world-clocks-button:insensitive,
+.weather-button:insensitive,
+.datemenu-today-button:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+/* .message 的悬浮/按下/聚焦底色必须是**不透明**的，不能用 $hover / $pressed。
+   折叠的通知组会把同一条来源的多条消息叠成一摞（:second-in-stack /
+   :lower-in-stack），上面那条靠自己的不透明底色把后面几条遮住，只露出一条边。
+   $hover / $pressed 是半透明叠加色（rgba(text, .10 / .14)），一旦用在 .message 上，
+   hover 时底色只剩 10% 不透明，后面几条消息的标题、正文和关闭按钮就会直接透出来，
+   跟上面那条叠成重影。
+   所以这里按各层自己的底色，把叠加结果预先算成实色。 */
+.message,
+.message:second-in-stack,
+.message:lower-in-stack {
+  /* 悬浮/按下底色渐变。St 的 transition-duration 作用于 background-color /
+     color / border-color（自带主题的 .popup-menu-item 100ms、.toggle-switch
+     100ms 就是这么做的）。这里取 150ms，比一抽屉按钮的 100ms 稍慢一点，
+     通知卡片面积大，用 100ms 会显得跳。 */
+  transition-duration: 150ms;
+}
+.message:hover, .message:active, .message:focus,
+.message:second-in-stack:hover,
+.message:second-in-stack:active,
+.message:second-in-stack:focus,
+.message:lower-in-stack:hover,
+.message:lower-in-stack:active,
+.message:lower-in-stack:focus {
+  color: #F8F3E8;
+}
+.message:insensitive,
+.message:second-in-stack:insensitive,
+.message:lower-in-stack:insensitive {
+  color: rgb(160, 154, 145);
+}
+.message:focus,
+.message:second-in-stack:focus,
+.message:lower-in-stack:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+
+.message:hover {
+  background-color: rgb(73, 66, 59);
+}
+.message:active {
+  background-color: rgb(81, 74, 67);
+}
+.message:active:hover {
+  background-color: rgb(89, 81, 75);
+}
+.message:focus {
+  background-color: rgb(73, 66, 59);
+}
+.message:focus:hover {
+  background-color: rgb(81, 74, 67);
+}
+.message:active:focus {
+  background-color: rgb(88, 81, 72);
+}
+
+.message:second-in-stack:hover {
+  background-color: rgb(68, 60, 54);
+}
+.message:second-in-stack:active {
+  background-color: rgb(76, 68, 62);
+}
+.message:second-in-stack:active:hover {
+  background-color: rgb(84, 77, 70);
+}
+.message:second-in-stack:focus {
+  background-color: rgb(68, 60, 54);
+}
+.message:second-in-stack:focus:hover {
+  background-color: rgb(76, 68, 62);
+}
+.message:second-in-stack:active:focus {
+  background-color: rgb(84, 75, 68);
+}
+
+.message:lower-in-stack:hover {
+  background-color: rgb(81, 73, 66);
+}
+.message:lower-in-stack:active {
+  background-color: rgb(88, 80, 74);
+}
+.message:lower-in-stack:active:hover {
+  background-color: rgb(95, 88, 81);
+}
+.message:lower-in-stack:focus {
+  background-color: rgb(81, 73, 66);
+}
+.message:lower-in-stack:focus:hover {
+  background-color: rgb(88, 80, 74);
+}
+.message:lower-in-stack:active:focus {
+  background-color: rgb(95, 86, 79);
+}
+
+.message-list {
+  border-color: rgba(248, 243, 232, 0.14);
+}
+
+.message .message-title {
+  color: #F8F3E8;
+}
+
+.message .message-header,
+.message .message-header .event-time,
+.message .message-body,
+.message-list .message-list-placeholder,
+.datemenu-today-button .day-label,
+.events-button .events-box .events-title,
+.events-button .events-box .event-placeholder,
+.events-button .events-box .event-time,
+.world-clocks-button .world-clocks-header,
+.world-clocks-button .world-clocks-grid,
+.weather-button .weather-header,
+.weather-button .weather-forecast-time,
+.events-button .events-box .events-list .event-box .event-time,
+.events-button .events-box .events-list .event-placeholder,
+.world-clocks-button .world-clocks-grid .world-clocks-time,
+.world-clocks-button .world-clocks-grid .world-clocks-timezone,
+.world-clocks-button .world-clocks-header.no-world-clocks {
+  color: rgb(192, 186, 177);
+}
+
+.message .message-themed-icon {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+
+.url-highlighter {
+  link-color: #E2CCB0;
+}
+
+.calendar .calendar-month-header .calendar-month-label {
+  background-color: transparent;
+  color: #F8F3E8 !important;
+}
+.calendar .calendar-month-header .calendar-month-label:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.calendar .calendar-month-header .calendar-month-label:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.calendar .calendar-week-number {
+  background-color: transparent;
+  color: rgb(192, 186, 177);
+}
+.calendar .calendar-day-heading, .calendar .calendar-day {
+  background-color: transparent;
+  color: #F8F3E8;
+}
+.calendar .calendar-day-heading:hover, .calendar .calendar-day:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.calendar .calendar-day-heading:active, .calendar .calendar-day-heading:selected, .calendar .calendar-day-heading:checked, .calendar .calendar-day:active, .calendar .calendar-day:selected, .calendar .calendar-day:checked {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.calendar .calendar-day-heading:focus, .calendar .calendar-day:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.calendar .calendar-day.calendar-weekend,
+.calendar .calendar-day.calendar-other-month,
+.calendar .calendar-day.calendar-other-month.calendar-weekend {
+  color: rgb(192, 186, 177);
+}
+.calendar .calendar-day.calendar-day-with-events {
+  background-image: url("resource:///org/gnome/shell/theme/calendar-today.svg");
+}
+
+/* 快捷设置、开关与滑块 */
+.quick-settings .quick-toggle,
+.quick-toggle-has-menu .quick-toggle-menu-button,
+.quick-settings .icon-button,
+.quick-slider .icon-button {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+  /* 悬浮/按下/开关切换的底色渐变，与通知卡片同取 150ms。
+     开关从 $control 切到 $selection 是跨度较大的配色变化，有过渡更柔和。 */
+  transition-duration: 150ms;
+}
+.quick-settings .quick-toggle:hover, .quick-settings .quick-toggle:focus,
+.quick-toggle-has-menu .quick-toggle-menu-button:hover,
+.quick-toggle-has-menu .quick-toggle-menu-button:focus,
+.quick-settings .icon-button:hover,
+.quick-settings .icon-button:focus,
+.quick-slider .icon-button:hover,
+.quick-slider .icon-button:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+  box-shadow: none !important;
+}
+.quick-settings .quick-toggle:active,
+.quick-toggle-has-menu .quick-toggle-menu-button:active,
+.quick-settings .icon-button:active,
+.quick-slider .icon-button:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.quick-settings .quick-toggle:insensitive,
+.quick-toggle-has-menu .quick-toggle-menu-button:insensitive,
+.quick-settings .icon-button:insensitive,
+.quick-slider .icon-button:insensitive {
+  background-color: rgba(248, 243, 232, 0.03);
+  color: rgb(160, 154, 145);
+}
+
+.calendar .calendar-month-header .pager-button,
+.candidate-popup-content .candidate-page-button,
+.message .message-header .message-close-button,
+.message .message-header .message-expand-button,
+.message-notification-group .message-collapse-button,
+.message-list-controls .message-list-clear-button,
+.notification-button,
+.app-folder-dialog .icon-button,
+.app-folder-dialog .page-navigation-arrow,
+.page-navigation-arrow {
+  background-color: transparent;
+  color: #F8F3E8;
+}
+.calendar .calendar-month-header .pager-button:hover,
+.candidate-popup-content .candidate-page-button:hover,
+.message .message-header .message-close-button:hover,
+.message .message-header .message-expand-button:hover,
+.message-notification-group .message-collapse-button:hover,
+.message-list-controls .message-list-clear-button:hover,
+.notification-button:hover,
+.app-folder-dialog .icon-button:hover,
+.app-folder-dialog .page-navigation-arrow:hover,
+.page-navigation-arrow:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.calendar .calendar-month-header .pager-button:active,
+.candidate-popup-content .candidate-page-button:active,
+.message .message-header .message-close-button:active,
+.message .message-header .message-expand-button:active,
+.message-notification-group .message-collapse-button:active,
+.message-list-controls .message-list-clear-button:active,
+.notification-button:active,
+.app-folder-dialog .icon-button:active,
+.app-folder-dialog .page-navigation-arrow:active,
+.page-navigation-arrow:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.calendar .calendar-month-header .pager-button:focus,
+.candidate-popup-content .candidate-page-button:focus,
+.message .message-header .message-close-button:focus,
+.message .message-header .message-expand-button:focus,
+.message-notification-group .message-collapse-button:focus,
+.message-list-controls .message-list-clear-button:focus,
+.notification-button:focus,
+.app-folder-dialog .icon-button:focus,
+.app-folder-dialog .page-navigation-arrow:focus,
+.page-navigation-arrow:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.calendar .calendar-month-header .pager-button:insensitive,
+.candidate-popup-content .candidate-page-button:insensitive,
+.message .message-header .message-close-button:insensitive,
+.message .message-header .message-expand-button:insensitive,
+.message-notification-group .message-collapse-button:insensitive,
+.message-list-controls .message-list-clear-button:insensitive,
+.notification-button:insensitive,
+.app-folder-dialog .icon-button:insensitive,
+.app-folder-dialog .page-navigation-arrow:insensitive,
+.page-navigation-arrow:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+/* 通知标题栏上的关闭/展开/折叠按钮同样走 150ms 过渡。
+   这几个和日历翻页、文件夹箭头共用一个规则块，单独列出来，
+   免得把过渡扩散到不该动的地方。 */
+.message .message-header .message-close-button,
+.message .message-header .message-expand-button,
+.message-notification-group .message-collapse-button {
+  transition-duration: 150ms;
+}
+
+.page-navigation-arrow > StIcon {
+  color: #F8F3E8;
+}
+
+.quick-toggle .quick-toggle-subtitle {
+  color: rgb(192, 186, 177);
+}
+
+.quick-toggle:checked .quick-toggle-subtitle {
+  color: #F8F3E8;
+}
+
+.quick-toggle-has-menu .quick-toggle-separator {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+
+.quick-toggle-has-menu:checked .quick-toggle-separator {
+  background-color: rgba(248, 243, 232, 0.25);
+}
+
+.quick-settings .quick-toggle:checked,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked,
+.quick-settings .icon-button:checked {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+.quick-settings .quick-toggle:checked:hover, .quick-settings .quick-toggle:checked:focus,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:hover,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:focus,
+.quick-settings .icon-button:checked:hover,
+.quick-settings .icon-button:checked:focus {
+  background-color: rgb(112, 100, 87);
+}
+.quick-settings .quick-toggle:checked:active,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:active,
+.quick-settings .icon-button:checked:active {
+  background-color: rgb(119, 107, 94);
+}
+
+.quick-toggle-menu .header .icon {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+.quick-toggle-menu .header .icon.active {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+
+.calendar .calendar-day.calendar-today,
+.toggle-switch:checked {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+.calendar .calendar-day.calendar-today:hover,
+.toggle-switch:checked:hover {
+  background-color: rgb(112, 100, 87);
+}
+.calendar .calendar-day.calendar-today:active,
+.toggle-switch:checked:active {
+  background-color: rgb(119, 107, 94);
+}
+.calendar .calendar-day.calendar-today:focus,
+.toggle-switch:checked:focus {
+  box-shadow: inset 0 0 0 2px #F8F3E8;
+}
+
+.calendar .calendar-day.calendar-today {
+  color: #F8F3E8 !important;
+}
+.calendar .calendar-day.calendar-today.calendar-day-with-events {
+  background-image: url("resource:///org/gnome/shell/theme/calendar-today.svg") !important;
+}
+
+.toggle-switch {
+  background-color: rgba(248, 243, 232, 0.2);
+  color: #F8F3E8;
+}
+.toggle-switch:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.toggle-switch .handle {
+  background-color: #F8F3E8;
+}
+.toggle-switch:checked .handle {
+  background-color: #F8F3E8;
+}
+
+.slider, .slider:hover {
+  -barlevel-background-color: rgba(248, 243, 232, 0.2);
+  -barlevel-active-background-color: #E2CCB0;
+  color: #F8F3E8;
+}
+
+.quick-slider .slider-bin:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+
+/* 系统对话框、屏上提示、截图与切换器 */
+.modal-dialog,
+.osd-window,
+.resize-popup,
+.pad-osd-window,
+.osd-monitor-label,
+.osd-break-countdown-label,
+.switcher-list,
+.workspace-switcher,
+.screenshot-ui-panel,
+.window-caption,
+.dash-label,
+.screenshot-ui-tooltip {
+  background-color: rgb(54, 46, 40);
+  border-color: rgba(248, 243, 232, 0.14);
+  color: #F8F3E8;
+}
+
+.modal-dialog .message-dialog-description {
+  color: rgb(192, 186, 177);
+}
+
+.modal-dialog .modal-dialog-button {
+  background-color: transparent;
+  color: #F8F3E8;
+}
+.modal-dialog .modal-dialog-button:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.modal-dialog .modal-dialog-button:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.modal-dialog .modal-dialog-button:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.modal-dialog .modal-dialog-button:insensitive {
+  color: rgb(160, 154, 145);
+}
+.modal-dialog .modal-dialog-button:default {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+.modal-dialog .modal-dialog-button:default:hover {
+  background-color: rgb(112, 100, 87);
+}
+.modal-dialog .modal-dialog-button:default:active {
+  background-color: rgb(119, 107, 94);
+}
+.modal-dialog .modal-dialog-button:default:focus {
+  box-shadow: inset 0 0 0 2px #F8F3E8;
+}
+
+.osd-window .level {
+  -barlevel-background-color: rgba(248, 243, 232, 0.2);
+  -barlevel-active-background-color: #E2CCB0;
+}
+
+.switcher-list .item-box {
+  color: #F8F3E8;
+}
+.switcher-list .item-box:selected {
+  background-color: rgba(248, 243, 232, 0.06);
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+
+.switcher-list .separator {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+
+.switcher-arrow {
+  color: rgb(192, 186, 177);
+  border-color: rgb(192, 186, 177);
+}
+
+.switcher-arrow:highlighted {
+  color: #E2CCB0;
+  border-color: #E2CCB0;
+}
+
+.ws-switcher-indicator {
+  background-color: rgba(248, 243, 232, 0.2);
+}
+
+.ws-switcher-indicator:active {
+  background-color: #E2CCB0;
+}
+
+.window-close,
+.screenshot-ui-close-button {
+  background-color: rgb(54, 46, 40);
+  color: #F8F3E8;
+  /* 默认主题是 lighten(基色) 一路变亮（Yaru _window-picker.scss:46-52）。
+     $surface / $inset 在浅色下是「悬浮变亮、按下变暗」，方向没问题；深色下
+     $surface 是巧克力（比 $card 暗）、$inset 比 $card 亮，正好反过来，悬浮变暗、
+     按下变亮。所以深色改成按 $text 叠加的实色，两态都变亮。
+     不用半透明的 $hover / $pressed：默认主题给的是 0.98 alpha 的近实色，
+     换成半透明会把底下的窗口缩略图整片透出来。 */
+}
+.window-close:hover,
+.screenshot-ui-close-button:hover {
+  background-color: rgb(73, 66, 59);
+}
+.window-close:active,
+.screenshot-ui-close-button:active {
+  background-color: rgb(81, 74, 67);
+}
+
+/* 截图与录屏 */
+.screenshot-ui-type-button,
+.screenshot-ui-show-pointer-button {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+
+.screenshot-ui-type-button,
+.screenshot-ui-show-pointer-button,
+.screenshot-ui-shot-cast-button {
+  color: #F8F3E8;
+}
+.screenshot-ui-type-button:hover, .screenshot-ui-type-button:focus,
+.screenshot-ui-show-pointer-button:hover,
+.screenshot-ui-show-pointer-button:focus,
+.screenshot-ui-shot-cast-button:hover,
+.screenshot-ui-shot-cast-button:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.screenshot-ui-type-button:active,
+.screenshot-ui-show-pointer-button:active,
+.screenshot-ui-shot-cast-button:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.screenshot-ui-type-button:focus,
+.screenshot-ui-show-pointer-button:focus,
+.screenshot-ui-shot-cast-button:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+.screenshot-ui-type-button:checked,
+.screenshot-ui-show-pointer-button:checked,
+.screenshot-ui-shot-cast-button:checked {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+.screenshot-ui-type-button:checked:hover, .screenshot-ui-type-button:checked:focus,
+.screenshot-ui-show-pointer-button:checked:hover,
+.screenshot-ui-show-pointer-button:checked:focus,
+.screenshot-ui-shot-cast-button:checked:hover,
+.screenshot-ui-shot-cast-button:checked:focus {
+  background-color: rgb(112, 100, 87);
+}
+.screenshot-ui-type-button:checked:active,
+.screenshot-ui-show-pointer-button:checked:active,
+.screenshot-ui-shot-cast-button:checked:active {
+  background-color: rgb(119, 107, 94);
+}
+.screenshot-ui-type-button:insensitive,
+.screenshot-ui-show-pointer-button:insensitive,
+.screenshot-ui-shot-cast-button:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+.screenshot-ui-shot-cast-container {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+
+.screenshot-ui-capture-button {
+  border-color: #E2CCB0;
+}
+.screenshot-ui-capture-button .screenshot-ui-capture-button-circle {
+  background-color: rgb(105, 92, 79);
+}
+.screenshot-ui-capture-button:hover .screenshot-ui-capture-button-circle, .screenshot-ui-capture-button:focus .screenshot-ui-capture-button-circle {
+  background-color: rgb(112, 100, 87);
+}
+.screenshot-ui-capture-button:active .screenshot-ui-capture-button-circle {
+  background-color: rgb(119, 107, 94);
+}
+.screenshot-ui-capture-button:cast .screenshot-ui-capture-button-circle {
+  background-color: #E2CCB0;
+}
+.screenshot-ui-capture-button:cast:hover .screenshot-ui-capture-button-circle, .screenshot-ui-capture-button:cast:focus .screenshot-ui-capture-button-circle {
+  background-color: rgb(205, 184, 159);
+}
+.screenshot-ui-capture-button:cast:active .screenshot-ui-capture-button-circle {
+  background-color: rgb(180, 161, 139);
+}
+
+.screenshot-ui-area-indicator-shade,
+.screenshot-ui-screen-selector:hover {
+  background-color: rgba(12, 9, 7, 0.45);
+}
+
+.screenshot-ui-area-selector .screenshot-ui-area-indicator-shade,
+.screenshot-ui-screen-selector {
+  background-color: rgba(12, 9, 7, 0.62);
+}
+
+.screenshot-ui-screen-selector:active {
+  background-color: rgba(12, 9, 7, 0.78);
+}
+.screenshot-ui-screen-selector:checked {
+  background-color: transparent;
+  border-color: #E2CCB0;
+  box-shadow: inset 0 0 0 1px #F8F3E8;
+}
+
+.screenshot-ui-area-selector .screenshot-ui-area-indicator-selection {
+  border-color: #E2CCB0;
+  box-shadow: inset 0 0 0 1px #F8F3E8;
+}
+
+.screenshot-ui-area-selector-handle {
+  background-color: #E2CCB0;
+}
+
+.screenshot-ui-window-selector {
+  background-color: #302822;
+}
+
+.screenshot-ui-window-selector-window:hover .screenshot-ui-window-selector-window-border {
+  border-color: rgb(105, 92, 79);
+}
+.screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-window-border {
+  border-color: #E2CCB0;
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.screenshot-ui-window-selector-window:checked .screenshot-ui-window-selector-check {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+
+/* 登录 / 解锁对话框底部的返回、会话、无障碍等圆形按钮：自带主题按
+   .login-dialog-button.<variant> 逐类写死冷灰底色（#fafafb 与 #2e2e33
+   的 9% 混合），单类选择器压不住，这里用同样的特异性重绘成主题控件色。 */
+.login-dialog-button.next-button,
+.login-dialog-button.a11y-button,
+.login-dialog-button.cancel-button,
+.login-dialog-button.switch-user-button,
+.login-dialog-button.login-dialog-auth-menu-button,
+.login-dialog-button.login-dialog-session-list-button {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+.login-dialog-button.next-button:hover,
+.login-dialog-button.a11y-button:hover,
+.login-dialog-button.cancel-button:hover,
+.login-dialog-button.switch-user-button:hover,
+.login-dialog-button.login-dialog-auth-menu-button:hover,
+.login-dialog-button.login-dialog-session-list-button:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.login-dialog-button.next-button:focus,
+.login-dialog-button.a11y-button:focus,
+.login-dialog-button.cancel-button:focus,
+.login-dialog-button.switch-user-button:focus,
+.login-dialog-button.login-dialog-auth-menu-button:focus,
+.login-dialog-button.login-dialog-session-list-button:focus {
+  background-color: rgb(105, 92, 79);
+}
+.login-dialog-button.next-button:focus:hover,
+.login-dialog-button.a11y-button:focus:hover,
+.login-dialog-button.cancel-button:focus:hover,
+.login-dialog-button.switch-user-button:focus:hover,
+.login-dialog-button.login-dialog-auth-menu-button:focus:hover,
+.login-dialog-button.login-dialog-session-list-button:focus:hover {
+  background-color: rgb(112, 100, 87);
+}
+.login-dialog-button.next-button:active, .login-dialog-button.next-button:checked, .login-dialog-button.next-button:selected, .login-dialog-button.next-button:active:hover, .login-dialog-button.next-button:checked:hover, .login-dialog-button.next-button:selected:hover,
+.login-dialog-button.a11y-button:active,
+.login-dialog-button.a11y-button:checked,
+.login-dialog-button.a11y-button:selected,
+.login-dialog-button.a11y-button:active:hover,
+.login-dialog-button.a11y-button:checked:hover,
+.login-dialog-button.a11y-button:selected:hover,
+.login-dialog-button.cancel-button:active,
+.login-dialog-button.cancel-button:checked,
+.login-dialog-button.cancel-button:selected,
+.login-dialog-button.cancel-button:active:hover,
+.login-dialog-button.cancel-button:checked:hover,
+.login-dialog-button.cancel-button:selected:hover,
+.login-dialog-button.switch-user-button:active,
+.login-dialog-button.switch-user-button:checked,
+.login-dialog-button.switch-user-button:selected,
+.login-dialog-button.switch-user-button:active:hover,
+.login-dialog-button.switch-user-button:checked:hover,
+.login-dialog-button.switch-user-button:selected:hover,
+.login-dialog-button.login-dialog-auth-menu-button:active,
+.login-dialog-button.login-dialog-auth-menu-button:checked,
+.login-dialog-button.login-dialog-auth-menu-button:selected,
+.login-dialog-button.login-dialog-auth-menu-button:active:hover,
+.login-dialog-button.login-dialog-auth-menu-button:checked:hover,
+.login-dialog-button.login-dialog-auth-menu-button:selected:hover,
+.login-dialog-button.login-dialog-session-list-button:active,
+.login-dialog-button.login-dialog-session-list-button:checked,
+.login-dialog-button.login-dialog-session-list-button:selected,
+.login-dialog-button.login-dialog-session-list-button:active:hover,
+.login-dialog-button.login-dialog-session-list-button:checked:hover,
+.login-dialog-button.login-dialog-session-list-button:selected:hover {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.login-dialog-button.next-button:insensitive,
+.login-dialog-button.a11y-button:insensitive,
+.login-dialog-button.cancel-button:insensitive,
+.login-dialog-button.switch-user-button:insensitive,
+.login-dialog-button.login-dialog-auth-menu-button:insensitive,
+.login-dialog-button.login-dialog-session-list-button:insensitive {
+  background-color: rgba(248, 243, 232, 0.03);
+  color: rgb(160, 154, 145);
+}
+
+/* 锁屏 / 登录界面的密码输入框：自带主题写死冷灰底与白字白环，主题的
+   StEntry 规则特异性不够，这里按输入框配色重绘，GDM 与锁屏共用。 */
+.unlock-dialog .login-dialog-prompt-entry,
+.login-dialog .login-dialog-prompt-entry {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+  caret-color: #F8F3E8;
+  selection-background-color: rgb(105, 92, 79);
+  selected-color: #F8F3E8;
+}
+.unlock-dialog .login-dialog-prompt-entry:hover,
+.login-dialog .login-dialog-prompt-entry:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.unlock-dialog .login-dialog-prompt-entry:focus, .unlock-dialog .login-dialog-prompt-entry:focus:hover,
+.login-dialog .login-dialog-prompt-entry:focus,
+.login-dialog .login-dialog-prompt-entry:focus:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+.unlock-dialog .login-dialog-prompt-entry:insensitive,
+.login-dialog .login-dialog-prompt-entry:insensitive {
+  background-color: rgba(248, 243, 232, 0.03);
+  color: rgb(160, 154, 145);
+}
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text,
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text {
+  color: rgb(192, 186, 177);
+}
+
+/* ================================================================== *
+ * 补齐覆盖（色彩适配方案步骤 5）
+ * -st-accent-color/-st-accent-fg-color 在 St 里是系统值，主题 CSS 无法
+ * 重新声明，只能按默认主题原规则逐条照抄覆盖。以下逗号选择器列表与
+ * gnome-shell 默认主题一一对应；默认带 !important 的我们同样带
+ * !important；纯 st-mix(...,5%) 淡染规则不动。
+ * ================================================================== */
+/* 焦点环（默认 st-transparentize(-st-accent-color,.2) !important） */
+.icon-button:focus,
+.login-dialog-button.next-button:focus,
+.login-dialog-button.a11y-button:focus,
+.login-dialog-button.cancel-button:focus,
+.login-dialog-button.switch-user-button:focus,
+.login-dialog-button.login-dialog-auth-menu-button:focus,
+.login-dialog-button.login-dialog-session-list-button:focus,
+.screenshot-ui-show-pointer-button:focus,
+.message .message-header .message-expand-button:focus,
+.message .message-header .message-close-button:focus,
+.message-notification-group .message-collapse-button:focus,
+.calendar .calendar-month-header .pager-button:focus,
+.button:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+
+.calendar .calendar-day-heading:focus,
+.calendar .calendar-day:focus,
+.calendar .calendar-month-header .calendar-month-label:focus,
+.icon-button.flat:focus,
+.flat.login-dialog-button.next-button:focus,
+.flat.login-dialog-button.a11y-button:focus,
+.flat.login-dialog-button.cancel-button:focus,
+.flat.login-dialog-button.switch-user-button:focus,
+.flat.login-dialog-button.login-dialog-auth-menu-button:focus,
+.flat.login-dialog-button.login-dialog-session-list-button:focus,
+.flat.screenshot-ui-show-pointer-button:focus,
+.message .message-header .flat.message-expand-button:focus,
+.message .message-header .flat.message-close-button:focus,
+.message-notification-group .flat.message-collapse-button:focus,
+.calendar .calendar-month-header .pager-button:focus,
+.button.flat:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+
+.quick-toggle-menu:focus,
+.message:focus,
+.events-button:focus,
+.world-clocks-button:focus,
+.weather-button:focus,
+.calendar:focus,
+.datemenu-today-button:focus,
+StEntry:focus,
+.notification-button:focus,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:focus,
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:focus,
+.switcher-list .item-box:focus,
+.quick-toggle-has-menu .quick-toggle-menu-button:focus,
+.quick-slider .slider-bin:focus,
+.list-search-result:focus,
+.search-provider-icon:focus,
+#dash .dash-item-container .show-apps:focus .overview-icon,
+#dash .dash-item-container .overview-tile:focus .overview-icon,
+#dash .dash-item-container .grid-search-result:focus .overview-icon,
+.overview-tile:focus,
+.grid-search-result:focus,
+.app-folder:focus,
+.app-folder-dialog .overview-tile:focus,
+.app-folder-dialog .grid-search-result:focus,
+.screenshot-ui-type-button:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+
+/* LookingGlass 是常驻深色工具窗，环与前景用浅色端 */
+.lg-dialog StEntry:focus,
+#LookingGlassDialog .notebook-tab:focus,
+#LookingGlassDebugFlags .lg-debug-flag-button:focus,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button:focus,
+#LookingGlassPropertyInspector .lg-obj-inspector-button:focus,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button:focus {
+  color: #F8F3E8;
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+
+/* 选中/默认按钮的实色强调 */
+.keyboard-brightness-level .button:checked,
+.quick-toggle:checked,
+.calendar .calendar-day.calendar-today,
+.icon-button.default,
+.default.login-dialog-button.next-button,
+.default.login-dialog-button.a11y-button,
+.default.login-dialog-button.cancel-button,
+.default.login-dialog-button.switch-user-button,
+.default.login-dialog-button.login-dialog-auth-menu-button,
+.default.login-dialog-button.login-dialog-session-list-button,
+.default.screenshot-ui-show-pointer-button,
+.message .message-header .default.message-expand-button,
+.message .message-header .default.message-close-button,
+.message-notification-group .default.message-collapse-button,
+.calendar .calendar-month-header .default.pager-button,
+.button.default {
+  color: #F8F3E8;
+  background-color: rgb(105, 92, 79);
+}
+
+.keyboard-brightness-level .button:focus:checked,
+.quick-toggle:focus:checked,
+.calendar .calendar-day.calendar-today:focus,
+.icon-button.default:focus,
+.default.login-dialog-button.next-button:focus,
+.default.login-dialog-button.a11y-button:focus,
+.default.login-dialog-button.cancel-button:focus,
+.default.login-dialog-button.switch-user-button:focus,
+.default.login-dialog-button.login-dialog-auth-menu-button:focus,
+.default.login-dialog-button.login-dialog-session-list-button:focus,
+.default.screenshot-ui-show-pointer-button:focus,
+.message .message-header .default.message-expand-button:focus,
+.message .message-header .default.message-close-button:focus,
+.message-notification-group .default.message-collapse-button:focus,
+.calendar .calendar-month-header .default.pager-button:focus,
+.button.default:focus,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:focus {
+  color: #F8F3E8;
+  background-color: rgb(105, 92, 79);
+  box-shadow: inset 0 0 0 2px #F8F3E8 !important;
+}
+
+.keyboard-brightness-level .button:hover:checked,
+.quick-toggle:hover:checked,
+.calendar .calendar-day.calendar-today:hover,
+.icon-button.default:hover,
+.default.login-dialog-button.next-button:hover,
+.default.login-dialog-button.a11y-button:hover,
+.default.login-dialog-button.cancel-button:hover,
+.default.login-dialog-button.switch-user-button:hover,
+.default.login-dialog-button.login-dialog-auth-menu-button:hover,
+.default.login-dialog-button.login-dialog-session-list-button:hover,
+.default.screenshot-ui-show-pointer-button:hover,
+.message .message-header .default.message-expand-button:hover,
+.message .message-header .default.message-close-button:hover,
+.message-notification-group .default.message-collapse-button:hover,
+.calendar .calendar-month-header .default.pager-button:hover,
+.button.default:hover {
+  color: #F8F3E8;
+  background-color: rgb(112, 100, 87);
+}
+
+.keyboard-brightness-level .button:insensitive:checked,
+.quick-toggle:insensitive:checked,
+.calendar .calendar-day.calendar-today:insensitive,
+.icon-button.default:insensitive,
+.default.login-dialog-button.next-button:insensitive,
+.default.login-dialog-button.a11y-button:insensitive,
+.default.login-dialog-button.cancel-button:insensitive,
+.default.login-dialog-button.switch-user-button:insensitive,
+.default.login-dialog-button.login-dialog-auth-menu-button:insensitive,
+.default.login-dialog-button.login-dialog-session-list-button:insensitive,
+.default.screenshot-ui-show-pointer-button:insensitive,
+.message .message-header .default.message-expand-button:insensitive,
+.message .message-header .default.message-close-button:insensitive,
+.message-notification-group .default.message-collapse-button:insensitive,
+.calendar .calendar-month-header .default.pager-button:insensitive,
+.button.default:insensitive {
+  color: rgba(248, 243, 232, 0.4);
+  background-color: rgb(105, 92, 79);
+}
+
+.keyboard-brightness-level .button:active:checked,
+.quick-toggle:active:checked,
+.calendar .calendar-day.calendar-today:active,
+.icon-button.default:active,
+.default.login-dialog-button.next-button:active,
+.default.login-dialog-button.a11y-button:active,
+.default.login-dialog-button.cancel-button:active,
+.default.login-dialog-button.switch-user-button:active,
+.default.login-dialog-button.login-dialog-auth-menu-button:active,
+.default.login-dialog-button.login-dialog-session-list-button:active,
+.default.screenshot-ui-show-pointer-button:active,
+.message .message-header .default.message-expand-button:active,
+.message .message-header .default.message-close-button:active,
+.message-notification-group .default.message-collapse-button:active,
+.calendar .calendar-month-header .default.pager-button:active,
+.button.default:active,
+.keyboard-brightness-level .button:active:hover:checked,
+.quick-toggle:active:hover:checked,
+.calendar .calendar-day.calendar-today:active:hover,
+.icon-button.default:active:hover,
+.default.login-dialog-button.next-button:active:hover,
+.default.login-dialog-button.a11y-button:active:hover,
+.default.login-dialog-button.cancel-button:active:hover,
+.default.login-dialog-button.switch-user-button:active:hover,
+.default.login-dialog-button.login-dialog-auth-menu-button:active:hover,
+.default.login-dialog-button.login-dialog-session-list-button:active:hover,
+.default.screenshot-ui-show-pointer-button:active:hover,
+.message .message-header .default.message-expand-button:active:hover,
+.message .message-header .default.message-close-button:active:hover,
+.message-notification-group .default.message-collapse-button:active:hover,
+.calendar .calendar-month-header .default.pager-button:active:hover,
+.button.default:active:hover {
+  color: #F8F3E8;
+  background-color: rgb(119, 107, 94);
+}
+
+/* 链接色 */
+.shell-link {
+  color: #E2CCB0;
+}
+
+.shell-link:hover {
+  color: rgb(105, 92, 79);
+}
+
+.lg-dialog .shell-link {
+  color: #E2CCB0;
+}
+
+.lg-dialog .shell-link:hover {
+  color: #F8F3E8;
+}
+
+.lg-dialog .shell-link:active {
+  color: #E2CCB0;
+}
+
+/* 复选框 */
+.check-box StIcon {
+  border-color: rgba(248, 243, 232, 0.15);
+}
+
+.check-box:hover StIcon {
+  border-color: rgba(248, 243, 232, 0.2);
+}
+
+.check-box:active StIcon {
+  border-color: rgba(248, 243, 232, 0.3);
+}
+
+.check-box:focus StBin {
+  background-color: rgba(248, 243, 232, 0.01);
+  box-shadow: inset 0 0 0 2px rgba(226, 204, 176, 0.35);
+}
+
+.check-box:checked StIcon {
+  background-color: rgb(105, 92, 79);
+  color: #F8F3E8;
+  border-color: transparent;
+}
+
+.check-box:checked:hover StIcon {
+  background-color: rgb(112, 100, 87);
+  color: #F8F3E8;
+}
+
+.check-box:checked:active StIcon {
+  background-color: rgb(119, 107, 94);
+  color: #F8F3E8;
+}
+
+/* 滑块 overdrive 段（默认红色） */
+.slider {
+  -barlevel-overdrive-color: #D08A7C;
+}
+
+/* 输入框选中块（默认 accent@30% 蓝） */
+.unlock-dialog .login-dialog-prompt-entry,
+.login-dialog .login-dialog-prompt-entry,
+.app-folder-dialog .folder-name-container .folder-name-entry,
+.search-entry,
+.lg-dialog StEntry,
+StEntry {
+  selection-background-color: rgb(105, 92, 79);
+  selected-color: #F8F3E8;
+}
+
+/* 拖放高亮 */
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:drop,
+.switcher-list .item-box:drop,
+.list-search-result:drop,
+.search-provider-icon:drop,
+.overview-tile:drop,
+.grid-search-result:drop,
+.app-folder:drop,
+.app-folder-dialog .overview-tile:drop,
+.app-folder-dialog .grid-search-result:drop {
+  background-color: rgba(226, 204, 176, 0.15);
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+
+/* 窗口平铺/循环选择/放大镜/截图等屏幕 overlay。
+   $highlight 是两变体共用的固定浅棕，压在浅色背景上几乎看不见，统一改用
+   $accent（浅色端是按巧克力混深的一档），并把 alpha 提上去。 */
+.cycler-highlight {
+  border: 5px solid #E2CCB0;
+}
+
+.magnifier-zoom-region {
+  border: 2px solid #E2CCB0;
+}
+
+.select-area-rubberband {
+  background-color: rgba(226, 204, 176, 0.35);
+  border: 1px solid #E2CCB0;
+}
+
+.tile-preview {
+  background-color: rgba(105, 92, 79, 0.5);
+  border: 1px solid rgb(105, 92, 79);
+}
+
+.ripple-pointer-location {
+  background-color: rgba(226, 204, 176, 0.4);
+  box-shadow: 0 0 2px 2px #E2CCB0;
+}
+
+.pie-timer {
+  -pie-border-color: #E2CCB0;
+  -pie-background-color: rgba(226, 204, 176, 0.45);
+}
+
+/* 屏幕键盘与 emoji 面板（OSD 浮层，恒定深底） */
+.keyboard-key {
+  color: #F8F3E8;
+  background-color: rgb(84, 77, 70);
+}
+.keyboard-key:hover {
+  background-color: rgb(78, 70, 64);
+}
+.keyboard-key:active {
+  background-color: rgb(70, 62, 56);
+}
+.keyboard-key:checked {
+  background-color: rgb(76, 68, 62);
+}
+.keyboard-key:focus {
+  color: #F8F3E8;
+}
+.keyboard-key.default-key {
+  color: #F8F3E8;
+  background-color: rgb(72, 64, 58);
+}
+.keyboard-key.default-key:hover {
+  background-color: rgb(66, 58, 52);
+}
+.keyboard-key.default-key:active {
+  background-color: rgb(60, 52, 46);
+}
+.keyboard-key.default-key:latched {
+  background-color: rgb(105, 92, 79);
+}
+
+.emoji-panel .keyboard-key:latched {
+  border-color: rgb(112, 100, 87);
+  background-color: rgb(105, 92, 79);
+}
+
+/* 输入法候选词条（OSD 浮层，恒定深底） */
+.word-suggestions {
+  color: #F8F3E8;
+}
+.word-suggestions StButton:hover {
+  background-color: rgba(248, 243, 232, 0.12);
+  color: #F8F3E8;
+}
+.word-suggestions StButton:active {
+  background-color: rgba(248, 243, 232, 0.16);
+  color: #F8F3E8;
+}
+.word-suggestions StButton:focus {
+  color: #F8F3E8;
+}
+
+.word-suggestions StButton:focus {
+  box-shadow: inset 0 0 0 2px #E2CCB0 !important;
+}
+
+/* Alt+Tab 切换器与窗口动画（默认是 #2e2e33 灰） */
+.switcher-list .item-box:hover {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+.switcher-list .item-box:highlighted, .switcher-list .item-box:checked {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+  box-shadow: inset 0 0 0 2px #E2CCB0;
+}
+.switcher-list .item-box:highlighted:hover, .switcher-list .item-box:checked:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.switcher-list .item-box:highlighted:active, .switcher-list .item-box:checked:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.switcher-list .item-box:insensitive {
+  color: rgb(160, 154, 145);
+  background-color: rgba(248, 243, 232, 0.03);
+}
+
+.workspace-animation {
+  background-color: #302822;
+}
+
+/* 通知里的媒体播放控制 */
+.message-media-control {
+  color: #F8F3E8;
+  border-color: transparent;
+}
+.message-media-control:hover {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+.message-media-control:active {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+.message-media-control:insensitive {
+  color: rgb(160, 154, 145);
+}
+
+/* 系统托盘“后台应用”项里的按钮 */
+.background-app-item .icon-button,
+.background-app-item .login-dialog-button.next-button,
+.background-app-item .login-dialog-button.a11y-button,
+.background-app-item .login-dialog-button.cancel-button,
+.background-app-item .login-dialog-button.switch-user-button,
+.background-app-item .login-dialog-button.login-dialog-auth-menu-button,
+.background-app-item .login-dialog-button.login-dialog-session-list-button,
+.background-app-item .calendar .calendar-month-header .pager-button,
+.calendar .calendar-month-header .background-app-item .pager-button,
+.background-app-item .message-notification-group .message-collapse-button,
+.message-notification-group .background-app-item .message-collapse-button,
+.background-app-item .message .message-header .message-expand-button,
+.message .message-header .background-app-item .message-expand-button,
+.background-app-item .message .message-header .message-close-button,
+.message .message-header .background-app-item .message-close-button,
+.background-app-item .screenshot-ui-show-pointer-button {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+.background-app-item .icon-button:hover,
+.background-app-item .login-dialog-button.next-button:hover,
+.background-app-item .login-dialog-button.a11y-button:hover,
+.background-app-item .login-dialog-button.cancel-button:hover,
+.background-app-item .login-dialog-button.switch-user-button:hover,
+.background-app-item .login-dialog-button.login-dialog-auth-menu-button:hover,
+.background-app-item .login-dialog-button.login-dialog-session-list-button:hover,
+.background-app-item .calendar .calendar-month-header .pager-button:hover,
+.calendar .calendar-month-header .background-app-item .pager-button:hover,
+.background-app-item .message-notification-group .message-collapse-button:hover,
+.message-notification-group .background-app-item .message-collapse-button:hover,
+.background-app-item .message .message-header .message-expand-button:hover,
+.message .message-header .background-app-item .message-expand-button:hover,
+.background-app-item .message .message-header .message-close-button:hover,
+.message .message-header .background-app-item .message-close-button:hover,
+.background-app-item .screenshot-ui-show-pointer-button:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.background-app-item .icon-button:active,
+.background-app-item .login-dialog-button.next-button:active,
+.background-app-item .login-dialog-button.a11y-button:active,
+.background-app-item .login-dialog-button.cancel-button:active,
+.background-app-item .login-dialog-button.switch-user-button:active,
+.background-app-item .login-dialog-button.login-dialog-auth-menu-button:active,
+.background-app-item .login-dialog-button.login-dialog-session-list-button:active,
+.background-app-item .calendar .calendar-month-header .pager-button:active,
+.calendar .calendar-month-header .background-app-item .pager-button:active,
+.background-app-item .message-notification-group .message-collapse-button:active,
+.message-notification-group .background-app-item .message-collapse-button:active,
+.background-app-item .message .message-header .message-expand-button:active,
+.message .message-header .background-app-item .message-expand-button:active,
+.background-app-item .message .message-header .message-close-button:active,
+.message .message-header .background-app-item .message-close-button:active,
+.background-app-item .screenshot-ui-show-pointer-button:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+
+.background-app-item.popup-inactive-menu-item {
+  color: #F8F3E8;
+}
+
+/* 裸 .button/.icon-button 兜底前景。
+   自带主题给 .button/.icon-button 写了 st-mix(#222226,#fafafb,12%) 底色，
+   给 .button.flat/.icon-button.flat（0-2-0）写了 #fafafb 底色，都不在本主题
+   的调色板里；:insensitive 的文字是 st-transparentize(#222226,0.6)。 */
+.button, .icon-button {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.06);
+}
+.button:hover, .button:focus, .icon-button:hover, .icon-button:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.button:active, .button:checked, .button:active:hover, .button:checked:hover, .icon-button:active, .icon-button:checked, .icon-button:active:hover, .icon-button:checked:hover {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.button:insensitive, .icon-button:insensitive {
+  color: rgb(160, 154, 145);
+  background-color: rgba(248, 243, 232, 0.03);
+}
+
+.button.flat, .icon-button.flat {
+  color: #F8F3E8;
+  background-color: transparent;
+}
+.button.flat:hover, .button.flat:focus, .icon-button.flat:hover, .icon-button.flat:focus {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.button.flat:active, .button.flat:checked, .button.flat:active:hover, .button.flat:checked:hover, .icon-button.flat:active, .icon-button.flat:checked, .icon-button.flat:active:hover, .icon-button.flat:checked:hover {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.button.flat:insensitive, .icon-button.flat:insensitive {
+  color: rgb(160, 154, 145);
+  background-color: transparent;
+}
+
+/* 授权/注销/polkit 对话框警示文本（默认黄色系） */
+.prompt-dialog .prompt-dialog-error-label {
+  color: #D2A654;
+  background-color: rgba(210, 166, 84, 0.1);
+}
+
+.prompt-dialog .prompt-dialog-info-label {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.1);
+}
+
+.end-session-dialog .end-session-dialog-battery-warning,
+.end-session-dialog .dialog-list-title {
+  color: #D2A654;
+  background-color: rgba(210, 166, 84, 0.1);
+}
+
+.polkit-dialog-user-layout .polkit-dialog-user-root-label {
+  color: #D2A654;
+}
+
+/* LookingGlass 调试开关 */
+#LookingGlassDebugFlags .lg-debug-flag-button .toggle-switch:checked {
+  background: rgb(105, 92, 79);
+  color: #F8F3E8;
+}
+
+#LookingGlassDebugFlags .lg-debug-flag-button .toggle-switch:checked:hover {
+  background-color: rgb(112, 100, 87);
+  color: #F8F3E8;
+}
+
+/* ================================================================== *
+ * 锁屏 / 登录对话框：只覆盖浮层控件，不给 #lockDialogGroup 铺底色，
+ * 保留壁纸。锁屏恒定深底，文字统一用 cream 端。
+ * ================================================================== */
+.unlock-dialog .button,
+.unlock-dialog .icon-button,
+.unlock-dialog .login-dialog-button.next-button,
+.unlock-dialog .login-dialog-button.a11y-button,
+.unlock-dialog .login-dialog-button.cancel-button,
+.unlock-dialog .login-dialog-button.switch-user-button,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button,
+.unlock-dialog .login-button,
+.unlock-dialog .web-login-prompt-button,
+.unlock-dialog .login-dialog-auth-list-item,
+.unlock-dialog .login-dialog-auth-list-title,
+.unlock-dialog .calendar .calendar-month-header .pager-button,
+.calendar .calendar-month-header .unlock-dialog .pager-button,
+.unlock-dialog .message-notification-group .message-collapse-button,
+.message-notification-group .unlock-dialog .message-collapse-button,
+.unlock-dialog .message .message-header .message-expand-button,
+.message .message-header .unlock-dialog .message-expand-button,
+.unlock-dialog .message .message-header .message-close-button,
+.message .message-header .unlock-dialog .message-close-button,
+.unlock-dialog .screenshot-ui-show-pointer-button,
+.unlock-dialog-notifications-container .message StButton,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton,
+.parental-controls-shield .parental-controls-shield-button {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.unlock-dialog .button:hover,
+.unlock-dialog .icon-button:hover,
+.unlock-dialog .login-dialog-button.next-button:hover,
+.unlock-dialog .login-dialog-button.a11y-button:hover,
+.unlock-dialog .login-dialog-button.cancel-button:hover,
+.unlock-dialog .login-dialog-button.switch-user-button:hover,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:hover,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:hover,
+.unlock-dialog .login-button:hover,
+.unlock-dialog .web-login-prompt-button:hover,
+.unlock-dialog .login-dialog-auth-list-item:hover,
+.unlock-dialog .login-dialog-auth-list-title:hover,
+.unlock-dialog .calendar .calendar-month-header .pager-button:hover,
+.calendar .calendar-month-header .unlock-dialog .pager-button:hover,
+.unlock-dialog .message-notification-group .message-collapse-button:hover,
+.message-notification-group .unlock-dialog .message-collapse-button:hover,
+.unlock-dialog .message .message-header .message-expand-button:hover,
+.message .message-header .unlock-dialog .message-expand-button:hover,
+.unlock-dialog .message .message-header .message-close-button:hover,
+.message .message-header .unlock-dialog .message-close-button:hover,
+.unlock-dialog .screenshot-ui-show-pointer-button:hover,
+.unlock-dialog-notifications-container .message StButton:hover,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:hover,
+.parental-controls-shield .parental-controls-shield-button:hover {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.13);
+}
+.unlock-dialog .button:focus,
+.unlock-dialog .icon-button:focus,
+.unlock-dialog .login-dialog-button.next-button:focus,
+.unlock-dialog .login-dialog-button.a11y-button:focus,
+.unlock-dialog .login-dialog-button.cancel-button:focus,
+.unlock-dialog .login-dialog-button.switch-user-button:focus,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:focus,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:focus,
+.unlock-dialog .login-button:focus,
+.unlock-dialog .web-login-prompt-button:focus,
+.unlock-dialog .login-dialog-auth-list-item:focus,
+.unlock-dialog .login-dialog-auth-list-title:focus,
+.unlock-dialog .calendar .calendar-month-header .pager-button:focus,
+.calendar .calendar-month-header .unlock-dialog .pager-button:focus,
+.unlock-dialog .message-notification-group .message-collapse-button:focus,
+.message-notification-group .unlock-dialog .message-collapse-button:focus,
+.unlock-dialog .message .message-header .message-expand-button:focus,
+.message .message-header .unlock-dialog .message-expand-button:focus,
+.unlock-dialog .message .message-header .message-close-button:focus,
+.message .message-header .unlock-dialog .message-close-button:focus,
+.unlock-dialog .screenshot-ui-show-pointer-button:focus,
+.unlock-dialog-notifications-container .message StButton:focus,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:focus,
+.parental-controls-shield .parental-controls-shield-button:focus {
+  color: #F8F3E8;
+}
+.unlock-dialog .button:active,
+.unlock-dialog .icon-button:active,
+.unlock-dialog .login-dialog-button.next-button:active,
+.unlock-dialog .login-dialog-button.a11y-button:active,
+.unlock-dialog .login-dialog-button.cancel-button:active,
+.unlock-dialog .login-dialog-button.switch-user-button:active,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:active,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:active,
+.unlock-dialog .login-button:active,
+.unlock-dialog .web-login-prompt-button:active,
+.unlock-dialog .login-dialog-auth-list-item:active,
+.unlock-dialog .login-dialog-auth-list-title:active,
+.unlock-dialog .calendar .calendar-month-header .pager-button:active,
+.calendar .calendar-month-header .unlock-dialog .pager-button:active,
+.unlock-dialog .message-notification-group .message-collapse-button:active,
+.message-notification-group .unlock-dialog .message-collapse-button:active,
+.unlock-dialog .message .message-header .message-expand-button:active,
+.message .message-header .unlock-dialog .message-expand-button:active,
+.unlock-dialog .message .message-header .message-close-button:active,
+.message .message-header .unlock-dialog .message-close-button:active,
+.unlock-dialog .screenshot-ui-show-pointer-button:active,
+.unlock-dialog-notifications-container .message StButton:active,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:active,
+.parental-controls-shield .parental-controls-shield-button:active {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.16);
+}
+.unlock-dialog .button:active:hover,
+.unlock-dialog .icon-button:active:hover,
+.unlock-dialog .login-dialog-button.next-button:active:hover,
+.unlock-dialog .login-dialog-button.a11y-button:active:hover,
+.unlock-dialog .login-dialog-button.cancel-button:active:hover,
+.unlock-dialog .login-dialog-button.switch-user-button:active:hover,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:active:hover,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:active:hover,
+.unlock-dialog .login-button:active:hover,
+.unlock-dialog .web-login-prompt-button:active:hover,
+.unlock-dialog .login-dialog-auth-list-item:active:hover,
+.unlock-dialog .login-dialog-auth-list-title:active:hover,
+.unlock-dialog .calendar .calendar-month-header .pager-button:active:hover,
+.calendar .calendar-month-header .unlock-dialog .pager-button:active:hover,
+.unlock-dialog .message-notification-group .message-collapse-button:active:hover,
+.message-notification-group .unlock-dialog .message-collapse-button:active:hover,
+.unlock-dialog .message .message-header .message-expand-button:active:hover,
+.message .message-header .unlock-dialog .message-expand-button:active:hover,
+.unlock-dialog .message .message-header .message-close-button:active:hover,
+.message .message-header .unlock-dialog .message-close-button:active:hover,
+.unlock-dialog .screenshot-ui-show-pointer-button:active:hover,
+.unlock-dialog-notifications-container .message StButton:active:hover,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:active:hover,
+.parental-controls-shield .parental-controls-shield-button:active:hover {
+  background-color: rgba(248, 243, 232, 0.19);
+}
+.unlock-dialog .button:checked,
+.unlock-dialog .icon-button:checked,
+.unlock-dialog .login-dialog-button.next-button:checked,
+.unlock-dialog .login-dialog-button.a11y-button:checked,
+.unlock-dialog .login-dialog-button.cancel-button:checked,
+.unlock-dialog .login-dialog-button.switch-user-button:checked,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:checked,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:checked,
+.unlock-dialog .login-button:checked,
+.unlock-dialog .web-login-prompt-button:checked,
+.unlock-dialog .login-dialog-auth-list-item:checked,
+.unlock-dialog .login-dialog-auth-list-title:checked,
+.unlock-dialog .calendar .calendar-month-header .pager-button:checked,
+.calendar .calendar-month-header .unlock-dialog .pager-button:checked,
+.unlock-dialog .message-notification-group .message-collapse-button:checked,
+.message-notification-group .unlock-dialog .message-collapse-button:checked,
+.unlock-dialog .message .message-header .message-expand-button:checked,
+.message .message-header .unlock-dialog .message-expand-button:checked,
+.unlock-dialog .message .message-header .message-close-button:checked,
+.message .message-header .unlock-dialog .message-close-button:checked,
+.unlock-dialog .screenshot-ui-show-pointer-button:checked,
+.unlock-dialog-notifications-container .message StButton:checked,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:checked,
+.parental-controls-shield .parental-controls-shield-button:checked {
+  color: #302822;
+  background-color: rgba(248, 243, 232, 0.85);
+}
+.unlock-dialog .button:checked:hover,
+.unlock-dialog .icon-button:checked:hover,
+.unlock-dialog .login-dialog-button.next-button:checked:hover,
+.unlock-dialog .login-dialog-button.a11y-button:checked:hover,
+.unlock-dialog .login-dialog-button.cancel-button:checked:hover,
+.unlock-dialog .login-dialog-button.switch-user-button:checked:hover,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:checked:hover,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:checked:hover,
+.unlock-dialog .login-button:checked:hover,
+.unlock-dialog .web-login-prompt-button:checked:hover,
+.unlock-dialog .login-dialog-auth-list-item:checked:hover,
+.unlock-dialog .login-dialog-auth-list-title:checked:hover,
+.unlock-dialog .calendar .calendar-month-header .pager-button:checked:hover,
+.calendar .calendar-month-header .unlock-dialog .pager-button:checked:hover,
+.unlock-dialog .message-notification-group .message-collapse-button:checked:hover,
+.message-notification-group .unlock-dialog .message-collapse-button:checked:hover,
+.unlock-dialog .message .message-header .message-expand-button:checked:hover,
+.message .message-header .unlock-dialog .message-expand-button:checked:hover,
+.unlock-dialog .message .message-header .message-close-button:checked:hover,
+.message .message-header .unlock-dialog .message-close-button:checked:hover,
+.unlock-dialog .screenshot-ui-show-pointer-button:checked:hover,
+.unlock-dialog-notifications-container .message StButton:checked:hover,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:checked:hover,
+.parental-controls-shield .parental-controls-shield-button:checked:hover {
+  background-color: rgba(248, 243, 232, 0.8);
+}
+.unlock-dialog .button:checked:active,
+.unlock-dialog .icon-button:checked:active,
+.unlock-dialog .login-dialog-button.next-button:checked:active,
+.unlock-dialog .login-dialog-button.a11y-button:checked:active,
+.unlock-dialog .login-dialog-button.cancel-button:checked:active,
+.unlock-dialog .login-dialog-button.switch-user-button:checked:active,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:checked:active,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:checked:active,
+.unlock-dialog .login-button:checked:active,
+.unlock-dialog .web-login-prompt-button:checked:active,
+.unlock-dialog .login-dialog-auth-list-item:checked:active,
+.unlock-dialog .login-dialog-auth-list-title:checked:active,
+.unlock-dialog .calendar .calendar-month-header .pager-button:checked:active,
+.calendar .calendar-month-header .unlock-dialog .pager-button:checked:active,
+.unlock-dialog .message-notification-group .message-collapse-button:checked:active,
+.message-notification-group .unlock-dialog .message-collapse-button:checked:active,
+.unlock-dialog .message .message-header .message-expand-button:checked:active,
+.message .message-header .unlock-dialog .message-expand-button:checked:active,
+.unlock-dialog .message .message-header .message-close-button:checked:active,
+.message .message-header .unlock-dialog .message-close-button:checked:active,
+.unlock-dialog .screenshot-ui-show-pointer-button:checked:active,
+.unlock-dialog-notifications-container .message StButton:checked:active,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:checked:active,
+.parental-controls-shield .parental-controls-shield-button:checked:active {
+  background-color: rgba(248, 243, 232, 0.75);
+}
+.unlock-dialog .button:insensitive,
+.unlock-dialog .icon-button:insensitive,
+.unlock-dialog .login-dialog-button.next-button:insensitive,
+.unlock-dialog .login-dialog-button.a11y-button:insensitive,
+.unlock-dialog .login-dialog-button.cancel-button:insensitive,
+.unlock-dialog .login-dialog-button.switch-user-button:insensitive,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:insensitive,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:insensitive,
+.unlock-dialog .login-button:insensitive,
+.unlock-dialog .web-login-prompt-button:insensitive,
+.unlock-dialog .login-dialog-auth-list-item:insensitive,
+.unlock-dialog .login-dialog-auth-list-title:insensitive,
+.unlock-dialog .calendar .calendar-month-header .pager-button:insensitive,
+.calendar .calendar-month-header .unlock-dialog .pager-button:insensitive,
+.unlock-dialog .message-notification-group .message-collapse-button:insensitive,
+.message-notification-group .unlock-dialog .message-collapse-button:insensitive,
+.unlock-dialog .message .message-header .message-expand-button:insensitive,
+.message .message-header .unlock-dialog .message-expand-button:insensitive,
+.unlock-dialog .message .message-header .message-close-button:insensitive,
+.message .message-header .unlock-dialog .message-close-button:insensitive,
+.unlock-dialog .screenshot-ui-show-pointer-button:insensitive,
+.unlock-dialog-notifications-container .message StButton:insensitive,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:insensitive,
+.parental-controls-shield .parental-controls-shield-button:insensitive {
+  color: rgba(248, 243, 232, 0.4);
+  background-color: rgba(248, 243, 232, 0.1);
+}
+
+.unlock-dialog .button:focus,
+.unlock-dialog .icon-button:focus,
+.unlock-dialog .login-dialog-button.next-button:focus,
+.unlock-dialog .login-dialog-button.a11y-button:focus,
+.unlock-dialog .login-dialog-button.cancel-button:focus,
+.unlock-dialog .login-dialog-button.switch-user-button:focus,
+.unlock-dialog .login-dialog-button.login-dialog-auth-menu-button:focus,
+.unlock-dialog .login-dialog-button.login-dialog-session-list-button:focus,
+.unlock-dialog .login-button:focus,
+.unlock-dialog .web-login-prompt-button:focus,
+.unlock-dialog .login-dialog-auth-list-item:focus,
+.unlock-dialog .login-dialog-auth-list-title:focus,
+.unlock-dialog .calendar .calendar-month-header .pager-button:focus,
+.calendar .calendar-month-header .unlock-dialog .pager-button:focus,
+.unlock-dialog .message-notification-group .message-collapse-button:focus,
+.message-notification-group .unlock-dialog .message-collapse-button:focus,
+.unlock-dialog .message .message-header .message-expand-button:focus,
+.message .message-header .unlock-dialog .message-expand-button:focus,
+.unlock-dialog .message .message-header .message-close-button:focus,
+.message .message-header .unlock-dialog .message-close-button:focus,
+.unlock-dialog .screenshot-ui-show-pointer-button:focus,
+.unlock-dialog-notifications-container .message StButton:focus,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:focus,
+.parental-controls-shield .parental-controls-shield-button:focus {
+  box-shadow: inset 0 0 0 2px rgba(248, 243, 232, 0.5) !important;
+}
+
+/* 登录界面按钮的焦点（默认在深底上描蓝） */
+.login-dialog-button.next-button:focus,
+.login-dialog-button.a11y-button:focus,
+.login-dialog-button.cancel-button:focus,
+.login-dialog-button.switch-user-button:focus,
+.login-dialog-button.login-dialog-auth-menu-button:focus,
+.login-dialog-button.login-dialog-session-list-button:focus,
+.login-dialog-not-listed-button:focus,
+.login-dialog .login-dialog-auth-list-title:selected,
+.login-dialog .login-dialog-auth-list-title:focus,
+.login-dialog .login-dialog-auth-list-item:selected,
+.login-dialog .login-dialog-auth-list-item:focus,
+.login-dialog .login-button:selected,
+.login-dialog .login-button:focus,
+.login-dialog .web-login-prompt-button:selected,
+.login-dialog .web-login-prompt-button:focus,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus {
+  color: #F8F3E8;
+  box-shadow: inset 0 0 0 2px rgba(248, 243, 232, 0.5) !important;
+}
+
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:logged-in .user-icon {
+  border-color: #E2CCB0;
+}
+
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:logged-in .user-icon StIcon {
+  background-color: rgba(226, 204, 176, 0.3);
+}
+
+/* 密码输入框 */
+.unlock-dialog .login-dialog-prompt-entry {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: rgba(248, 243, 232, 0.7);
+}
+.unlock-dialog .login-dialog-prompt-entry:hover {
+  background-color: rgba(248, 243, 232, 0.13);
+  color: #F8F3E8;
+}
+.unlock-dialog .login-dialog-prompt-entry:focus {
+  color: #F8F3E8;
+  box-shadow: inset 0 0 0 2px rgba(248, 243, 232, 0.5) !important;
+}
+.unlock-dialog .login-dialog-prompt-entry:insensitive {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: rgba(248, 243, 232, 0.5);
+}
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text {
+  color: rgba(248, 243, 232, 0.7);
+}
+
+/* 时钟、用户头像与通知堆叠 */
+.unlock-dialog-clock {
+  color: #F8F3E8;
+}
+
+.login-dialog .user-widget .user-widget-label,
+.unlock-dialog .user-widget .user-widget-label {
+  color: #F8F3E8;
+}
+
+.login-dialog .user-widget .user-icon,
+.unlock-dialog .user-widget .user-icon {
+  background-color: rgba(248, 243, 232, 0.13);
+  color: #F8F3E8;
+}
+
+.unlock-dialog-notifications-container .message,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source {
+  background-color: rgba(248, 243, 232, 0.1);
+  color: #F8F3E8;
+}
+.unlock-dialog-notifications-container .message.critical,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source.critical {
+  background-color: rgba(248, 243, 232, 0.2);
+}
+.unlock-dialog-notifications-container .message:active,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source:active {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.unlock-dialog-notifications-container .message .message-header,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source .message-header {
+  color: #F8F3E8;
+}
+
+.unlock-dialog-notifications-container .message StButton,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton {
+  background-color: transparent;
+}
+.unlock-dialog-notifications-container .message StButton:insensitive,
+.unlock-dialog-notifications-container .unlock-dialog-notification-source StButton:insensitive {
+  background-color: transparent;
+}
+
+#unlockDialogNotifications > .vhandle,
+#unlockDialogNotifications > .hhandle {
+  background-color: rgba(248, 243, 232, 0.3);
+}
+#unlockDialogNotifications > .vhandle:hover, #unlockDialogNotifications > .vhandle:focus,
+#unlockDialogNotifications > .hhandle:hover,
+#unlockDialogNotifications > .hhandle:focus {
+  background-color: rgba(248, 243, 232, 0.5);
+}
+#unlockDialogNotifications > .vhandle:active,
+#unlockDialogNotifications > .hhandle:active {
+  background-color: rgba(248, 243, 232, 0.5);
+}
+
+/* ================================================================== *
+ * 补齐覆盖：默认主题里写死灰白/蓝、此前没被本主题覆盖到的控件。
+ * 选择器与默认主题一一对应（同特异性，靠后加载取胜）；默认带 !important 的
+ * 这里同样带 !important。
+ * ================================================================== */
+/* 滚动条（默认 mix(#ffffff,#36363a) 灰） */
+StScrollBar StBin#trough {
+  background-color: transparent;
+}
+
+StScrollBar > .vhandle,
+StScrollBar > .hhandle {
+  background-color: rgba(248, 243, 232, 0.2);
+}
+StScrollBar > .vhandle:hover,
+StScrollBar > .hhandle:hover {
+  background-color: rgb(192, 186, 177);
+}
+StScrollBar > .vhandle:active,
+StScrollBar > .hhandle:active {
+  background-color: #E2CCB0;
+}
+
+/* 音频设备选择对话框（默认 st-lighten(#36363a) 灰） */
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device {
+  color: #F8F3E8;
+  background-color: transparent;
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:focus {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:focus:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:active:hover, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:active:focus {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:highlighted, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:selected, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:checked {
+  background-color: rgba(248, 243, 232, 0.06);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:highlighted:hover, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:selected:hover, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:checked:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:highlighted:active, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:selected:active, .audio-device-selection-dialog .audio-selection-box .audio-selection-device:checked:active {
+  background-color: rgba(248, 243, 232, 0.14);
+}
+.audio-device-selection-dialog .audio-selection-box .audio-selection-device:insensitive {
+  color: rgb(160, 154, 145);
+  background-color: rgba(248, 243, 232, 0.03);
+}
+
+/* 屏幕键盘底板与长按子键浮层（默认 #2e2e33 灰） */
+#keyboard {
+  background-color: rgba(48, 40, 34, 0.78);
+  box-shadow: inset 0 1px 0 0 rgba(248, 243, 232, 0.14);
+}
+
+.keyboard-subkeys-boxpointer {
+  -arrow-background-color: rgba(48, 40, 34, 0.78);
+  -arrow-border-color: rgba(248, 243, 232, 0.14);
+}
+
+/* 二维码：两个变体都固定浅底，深色下换成深底会扫不出来（Yaru _qr-code.scss） */
+.qr-code {
+  background-color: #F8F3E8;
+  border-color: #F8F3E8;
+  color: #302822;
+}
+
+/* 截图的窗口选择框：默认主题给了透明边框和透明对勾，本主题只改了选中态，
+   基础态要补上，否则边框宽度塌成 0。 */
+.screenshot-ui-window-selector-window-border {
+  border: 6px transparent;
+}
+
+.screenshot-ui-window-selector-check {
+  color: transparent;
+}
+
+/* 概览里的工作区背景：Yaru 暗色 0 4px 16px 4px rgba(0,0,0,.2)、浅色 .05。 */
+.workspace-background {
+  box-shadow: 0 4px 16px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* 零散语义项：默认主题里写死成与变体无关的灰白/蓝 */
+.hidden {
+  color: transparent;
+}
+
+.lightbox {
+  background-color: black;
+}
+
+.flashspot {
+  background-color: white;
+}
+
+/* 活动热区涟漪：默认是 white 20%，浅色下压在奶油顶栏上完全看不见。 */
+.ripple-box {
+  background-color: rgba(248, 243, 232, 0.2);
+  box-shadow: 0 0 2px 2px rgba(248, 243, 232, 0.2);
+}
+
+.search-section .search-section-separator {
+  background-color: transparent;
+}
+
+.popup-separator-menu-item {
+  border: none !important;
+}
+
+.candidate-page-button-previous,
+.candidate-page-button-next {
+  box-shadow: none;
+}
+
+.run-dialog .run-dialog-description {
+  color: rgb(192, 186, 177);
+}
+
+.dialog-list .dialog-list-box .dialog-list-item .dialog-list-item-description {
+  color: rgb(192, 186, 177);
+}
+
+.conflicting-session-dialog-content .conflicting-session-dialog-desc-warning {
+  color: #D2A654;
+  background-color: rgba(210, 166, 84, 0.1);
+}
+
+/* 快捷设置里的零散项 */
+.quick-settings-system-item .power-item:insensitive {
+  background-color: transparent;
+}
+
+.device-subtitle {
+  color: rgb(192, 186, 177);
+}
+
+.background-apps-quick-toggle {
+  background-color: transparent;
+}
+
+/* 裸 .user-icon（用户列表等没有祖先选择器的场合） */
+.user-icon {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: #F8F3E8;
+}
+
+.user-icon.user-avatar {
+  box-shadow: inset 0 0 0 1px rgba(248, 243, 232, 0.14);
+}
+
+/* LookingGlass：Yaru 把它钉成常暗（_tweaks.scss:60-73）。两变体都用巧克力底 +
+   奶油字，按钮用奶油叠加色——深色变体里这等价于 $control / $hover，但浅色变体
+   的 $control / $hover 是巧克力叠加色，压在巧克力底上看不见，所以不能直接用。
+   默认主题给这些控件写了一串 :focus:hover / :active:focus / :checked:active
+   复合态，特异性更高，这里统一用 !important 压住。 */
+#LookingGlassDialog {
+  background-color: rgba(48, 40, 34, 0.98);
+  color: #F8F3E8;
+}
+
+#LookingGlassDialog > #Toolbar {
+  background-color: transparent;
+}
+
+#LookingGlassDialog .notebook-tab {
+  color: #F8F3E8 !important;
+  background-color: transparent !important;
+}
+#LookingGlassDialog .notebook-tab:hover, #LookingGlassDialog .notebook-tab:focus {
+  background-color: rgba(248, 243, 232, 0.1) !important;
+}
+#LookingGlassDialog .notebook-tab:active {
+  background-color: rgba(248, 243, 232, 0.14) !important;
+}
+#LookingGlassDialog .notebook-tab:checked, #LookingGlassDialog .notebook-tab:selected {
+  background-color: rgba(248, 243, 232, 0.18) !important;
+}
+#LookingGlassDialog .notebook-tab:checked:hover, #LookingGlassDialog .notebook-tab:selected:hover {
+  background-color: rgba(248, 243, 232, 0.22) !important;
+}
+#LookingGlassDialog .notebook-tab:insensitive {
+  color: rgba(248, 243, 232, 0.5) !important;
+}
+
+#LookingGlassPropertyInspector {
+  background-color: #302822;
+  color: #F8F3E8;
+  border-color: rgba(248, 243, 232, 0.1);
+}
+
+#LookingGlassDebugFlags .lg-debug-flag-button,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button,
+#LookingGlassPropertyInspector .lg-obj-inspector-button,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button {
+  color: #F8F3E8 !important;
+  background-color: rgba(248, 243, 232, 0.09) !important;
+}
+#LookingGlassDebugFlags .lg-debug-flag-button:hover,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button:hover,
+#LookingGlassPropertyInspector .lg-obj-inspector-button:hover,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button:hover {
+  background-color: rgba(248, 243, 232, 0.13) !important;
+}
+#LookingGlassDebugFlags .lg-debug-flag-button:active,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button:active,
+#LookingGlassPropertyInspector .lg-obj-inspector-button:active,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button:active {
+  background-color: rgba(248, 243, 232, 0.18) !important;
+}
+#LookingGlassDebugFlags .lg-debug-flag-button:checked,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button:checked,
+#LookingGlassPropertyInspector .lg-obj-inspector-button:checked,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button:checked {
+  background-color: rgba(248, 243, 232, 0.17) !important;
+}
+#LookingGlassDebugFlags .lg-debug-flag-button:insensitive,
+#LookingGlassPropertyInspector .lg-obj-inspector-close-button:insensitive,
+#LookingGlassPropertyInspector .lg-obj-inspector-button:insensitive,
+#LookingGlassDialog > #Toolbar .lg-toolbar-button:insensitive {
+  color: rgba(248, 243, 232, 0.5) !important;
+}
+
+#LookingGlassExtensions .lg-extension,
+#LookingGlassWindows .lg-window {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.09);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+#LookingGlassExtensions .lg-extension .lg-extension-name {
+  color: #F8F3E8 !important;
+}
+
+#LookingGlassExtensions .lg-extensions-none {
+  color: rgba(248, 243, 232, 0.5);
+}
+
+.lg-dialog StEntry {
+  background-color: rgba(248, 243, 232, 0.09);
+  color: rgba(248, 243, 232, 0.7);
+}
+.lg-dialog StEntry:hover, .lg-dialog StEntry:focus, .lg-dialog StEntry:focus:hover {
+  background-color: rgba(248, 243, 232, 0.13);
+  color: #F8F3E8;
+}
+.lg-dialog StEntry:insensitive {
+  background-color: rgba(248, 243, 232, 0.06);
+  color: rgba(248, 243, 232, 0.5);
+}
+.lg-dialog StEntry StLabel.hint-text {
+  color: rgba(248, 243, 232, 0.7);
+}
+
+.lg-dialog .actor-link {
+  color: rgba(248, 243, 232, 0.8);
+}
+.lg-dialog .actor-link:hover, .lg-dialog .actor-link:active {
+  color: #F8F3E8;
+}
+
+/* 锁屏容器兜底：默认主题给 .unlock-dialog 写了 #fafafb，浮层里没被本主题覆盖的
+   子控件会退回默认灰白。锁屏恒定深底（压在壁纸上），所以统一用奶油端。 */
+.unlock-dialog {
+  color: #F8F3E8;
+}
+.unlock-dialog .caps-lock-warning-label,
+.unlock-dialog .login-dialog-message-warning {
+  color: #D2A654;
+}
+.unlock-dialog .login-dialog-message,
+.unlock-dialog .login-dialog-message-hint {
+  color: rgba(248, 243, 232, 0.9);
+}
+.unlock-dialog .login-dialog-auth-list-item-title {
+  color: #F8F3E8;
+}
+.unlock-dialog .login-dialog-auth-list-item-subtitle {
+  color: rgba(248, 243, 232, 0.8);
+}
+.unlock-dialog .login-dialog-item-icon {
+  color: #F8F3E8;
+}
+.unlock-dialog .login-dialog-item-icon:hover {
+  background-color: rgba(248, 243, 232, 0.1);
+}
+.unlock-dialog .web-login-title-label,
+.unlock-dialog .web-login-url-label,
+.unlock-dialog .web-login-url-label-long,
+.unlock-dialog .web-login-code-title-label,
+.unlock-dialog .web-login-code-label,
+.unlock-dialog .web-login-prompt {
+  color: #F8F3E8 !important;
+}
+
+.unlock-dialog-notification-count-text {
+  color: #F8F3E8;
+  background-color: rgba(248, 243, 232, 0.1);
+}
+
+/* Window List 的覆盖样式不在主题里：扩展样式表会压过主题样式，这里写不生效。
+   覆盖放在 Cream & Chocolate Grid 扩展的 stylesheet-light.css / stylesheet-dark.css。 */

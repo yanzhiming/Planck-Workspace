@@ -1,0 +1,11 @@
+{
+  "uuid": "cream-chocolate@yanzhiming.com",
+  "name": "Cream & Chocolate Grid",
+  "description": "为应用抽屉、文件夹和 Dash 提供格线与图标阴影（Planck GNOME 48 适配）。",
+  "shell-version": ["48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.cream-chocolate",
+  "version": 4,
+  "version-name": "4.0.0-planck48",
+  "author": "siem <yan@zhiming.xyz>, Planck adaptation",
+  "url": "https://cnb.cool/yanzhiming/gnome-extensions/creamchocolate-grid"
+}

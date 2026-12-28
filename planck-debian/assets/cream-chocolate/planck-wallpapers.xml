@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Cream &amp; Chocolate 柔和</name>
+    <filename>/usr/share/backgrounds/cream-chocolate/cream-chocolate-soft-light.png</filename>
+    <filename-dark>/usr/share/backgrounds/cream-chocolate/cream-chocolate-soft-dark.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F8F3E8</pcolor>
+    <scolor>#302822</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Cream &amp; Chocolate 细线</name>
+    <filename>/usr/share/backgrounds/cream-chocolate/cream-chocolate-lines-light.png</filename>
+    <filename-dark>/usr/share/backgrounds/cream-chocolate/cream-chocolate-lines-dark.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F8F3E8</pcolor>
+    <scolor>#302822</scolor>
+  </wallpaper>
+</wallpapers>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.icon-normalizer"
+          path="/org/gnome/shell/extensions/icon-normalizer/">
+
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Enable automatic icon normalization</summary>
+      <description>When enabled, third-party application icons are normalized automatically.</description>
+    </key>
+
+    <key name="target-ratio" type="d">
+      <default>0.88</default>
+      <range min="0.60" max="1.00"/>
+      <summary>Target content ratio</summary>
+      <description>How much of the icon canvas the visible artwork should occupy.</description>
+    </key>
+
+    <key name="tolerance" type="d">
+      <default>0.02</default>
+      <range min="0.00" max="0.20"/>
+      <summary>Normalization tolerance</summary>
+      <description>Icons already within this distance of the target ratio are left untouched.</description>
+    </key>
+
+    <key name="trigger-scan" type="i">
+      <default>0</default>
+      <range min="0" max="1000000"/>
+      <summary>Trigger a full scan</summary>
+      <description>Incrementing this counter asks the extension to rescan all application icons.</description>
+    </key>
+
+    <key name="trigger-restore" type="i">
+      <default>0</default>
+      <range min="0" max="1000000"/>
+      <summary>Restore original icons</summary>
+      <description>Incrementing this counter removes generated icons and restores backups.</description>
+    </key>
+
+  </schema>
+</schemalist>
