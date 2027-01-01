@@ -1,3 +1,5 @@
+> **本仓库已归档，不再维护。** 请前往主仓库：[https://cnb.cool/yanzhiming/planck](https://cnb.cool/yanzhiming/planck)
+
 # Planck workspace
 
 Huawei MateBook E 2019 (Planck) 的统一开发工作区。
